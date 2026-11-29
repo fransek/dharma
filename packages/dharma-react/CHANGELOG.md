@@ -1,5 +1,11 @@
 # dharma-react
 
+## 0.10.2
+
+### Patch Changes
+
+- [#153](https://github.com/fransek/dharma/pull/153) [`85393a9`](https://github.com/fransek/dharma/commit/85393a9f65b050353d0420a4d3af1255199d6e1b) Thanks [@fransek](https://github.com/fransek)! - Fix module format detection and ESM type declarations. The packages now declare `"type": "module"` and mark `dist/cjs` as CommonJS, so Node no longer has to guess the format of the ESM build. ESM declarations use explicit `.js` extensions, so they resolve under `moduleResolution: node16`/`nodenext`.
+
 ## 0.10.1
 
 ### Patch Changes
