@@ -25,6 +25,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Full history, so the fast-forward push to docs/main below can see
+          # that branch's current tip. With the default shallow clone git
+          # rejects the push with "fetch first", even when it fast-forwards.
+          fetch-depth: 0
 
       # Uses the version from `packageManager` in package.json. `changeset publish`
       # runs `pnpm publish`, and pnpm's OIDC (trusted publishing) support needs >=12
