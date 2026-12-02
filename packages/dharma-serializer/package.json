@@ -70,7 +70,7 @@
     "dharma-core": "workspace:*"
   },
   "peerDependencies": {
-    "dharma-core": ">=0.16.0"
+    "dharma-core": ">=0.17.0"
   },
   "peerDependenciesMeta": {
     "dharma-core": {

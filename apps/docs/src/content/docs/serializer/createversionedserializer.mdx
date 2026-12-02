@@ -8,7 +8,9 @@ import { Aside } from "@astrojs/starlight/components";
 Creates a serializer for persisted stores that stores the state with [superjson](https://github.com/flightcontrolhq/superjson) along with a version number, and migrates snapshots saved by older versions of your app when they are read.
 
 ```ts
-const serializer = createVersionedSerializer({ version, migrations?, superjson? });
+const serializer = createVersionedSerializer<TState>(options?)
+  .migrate(migration)
+  .migrate(migration);
 ```
 
 ## Installation
@@ -23,24 +25,25 @@ yarn add dharma-serializer
 
 ## Parameters
 
-- `version` - The current version of the state. A non-negative integer. Increase it whenever the shape of the state changes.
-- `migrations?` - Migrations keyed by the version they upgrade to. `migrations[2]` receives a state of version 1 and returns a state of version 2.
-- `superjson?` - The superjson instance to use, e.g. one with custom types registered. Defaults to the default superjson instance.
+- `TState` - The state of version 0. Defaults to `unknown`.
+- `options.superjson?` - The superjson instance to use, e.g. one with custom types registered. Defaults to the default superjson instance.
 
 ## Returns
 
-A serializer to pass as the `serializer` option of [`createStore`](/core/createstore).
+A serializer to pass as the `serializer` option of [`createStore`](/core/createstore), with:
+
+- `migrate(migration)` - Returns a new serializer with a migration to the next version. `migration` receives a state of the current version and returns a state of the next one.
+- `version` - The current version, which is the number of migrations.
 
 ## How it works
 
-The state is saved with its version. When a snapshot is read, every migration from its version up to the current one runs in order, so users who skip versions of your app are migrated too. The migrated state is written back to storage, so each snapshot is only migrated once.
+The state is saved with its version. When a snapshot is read, every migration after its version runs in order, so users who skip versions of your app are migrated too. The migrated state is written back to storage, so each snapshot is only migrated once.
 
 Since superjson is used, values that JSON can't represent, like `Date`, `Map`, `Set` and `BigInt`, are preserved.
 
 When a snapshot can't be read, the serializer throws. The error is passed to the store's `onStorageError`, and the store keeps its initial state without overwriting the snapshot until the state changes. This happens when:
 
 - The snapshot was saved by a newer version. A `SnapshotVersionError` is thrown, with the `version` of the snapshot and the `currentVersion` of the serializer.
-- A migration between the snapshot's version and the current one is missing.
 - A migration throws.
 
 <Aside>
@@ -48,6 +51,16 @@ When a snapshot can't be read, the serializer throws. The error is passed to the
   older version of your app. Since persisted stores sync with changes made in
   other tabs, throwing keeps the older tab from loading state it doesn't
   understand.
+</Aside>
+
+## Type safety
+
+Each migration receives the state returned by the previous one, so only the state of version 0 needs to be declared. `createStore` checks that the state returned by the last migration matches its own state, so forgetting a migration is a type error.
+
+<Aside type="caution">
+  The state of version 0 is a claim about the data in storage, which isn't
+  validated. If the snapshots might not match it, declare it as `unknown` and
+  check the state in the first migration.
 </Aside>
 
 ## Usage
@@ -58,45 +71,38 @@ When a snapshot can't be read, the serializer throws. The error is passed to the
 import { createStore } from "dharma-core";
 import { createVersionedSerializer } from "dharma-serializer";
 
-type State = { todos: { title: string; createdAt: Date }[]; filter: string };
-
-const initialState: State = { todos: [], filter: "all" };
+type Todo = { title: string; createdAt: Date };
 
 const store = createStore({
   persist: true,
   key: "todos",
-  initialState,
-  serializer: createVersionedSerializer({
-    version: 2,
-    migrations: {
-      // Version 0 had no filter
-      1: (state) => ({ ...state, filter: "all" }),
-      // Version 1 stored the todos as titles only
-      2: (state) => ({
-        ...state,
-        todos: state.todos.map((title: string) => ({
-          title,
-          createdAt: new Date(),
-        })),
-      }),
-    },
-  }),
+  initialState: { todos: [] as Todo[], filter: "all" },
+  serializer: createVersionedSerializer<{ todos: string[] }>()
+    // Version 1 adds a filter
+    .migrate((state) => ({ ...state, filter: "all" }))
+    // Version 2 stores todos as objects instead of titles
+    .migrate((state) => ({
+      ...state,
+      todos: state.todos.map((title) => ({ title, createdAt: new Date() })),
+    })),
   onStorageError: (error) => reportError(error),
 });
 ```
 
-When the state changes again, increase `version` and add a migration to it. Keep the old migrations.
+When the state changes again, add another migration to the end. Don't remove or reorder migrations, since the version is the number of migrations.
 
 ### Migrating from another serializer
 
-Snapshots without a version are treated as version 0. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createVersionedSerializer` without losing its state. If the state hasn't changed, start at version 0 without migrations:
+Snapshots without a version are treated as version 0. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createVersionedSerializer` without losing its state. If the state hasn't changed, use the current state as version 0:
 
 ```ts
+type State = { todos: Todo[]; filter: string };
+
 const store = createStore({
   persist: true,
   key: "todos",
-  initialState,
-  serializer: createVersionedSerializer({ version: 0 }),
+  initialState: { todos: [], filter: "all" } as State,
+  serializer: createVersionedSerializer<State>(),
 });
 ```
 
@@ -118,23 +124,20 @@ import { Point } from "./point";
 const superjson = new SuperJSON();
 superjson.registerClass(Point);
 
-const serializer = createVersionedSerializer({ version: 0, superjson });
+const serializer = createVersionedSerializer<{ point: Point }>({ superjson });
 ```
 
 ### Handling version errors
 
 ```ts
 import { createStore } from "dharma-core";
-import {
-  createVersionedSerializer,
-  SnapshotVersionError,
-} from "dharma-serializer";
+import { SnapshotVersionError } from "dharma-serializer";
 
 const store = createStore({
   persist: true,
   key: "todos",
   initialState,
-  serializer: createVersionedSerializer({ version: 1, migrations }),
+  serializer,
   onStorageError: (error) => {
     // Expected in tabs running an older version of the app
     if (error instanceof SnapshotVersionError) return;

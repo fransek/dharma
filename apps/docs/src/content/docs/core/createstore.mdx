@@ -76,7 +76,7 @@ onChange: async ({ get, set }) => {
   The state is synchronized with the storage when the window gains focus, and when another tab changes local or session storage.
 - `syncWithStorageOn?` - When to initially synchronize the store's state with the storage. Defaults to "load".
   Set to "attach" when using SSR to avoid hydration errors. See [Persisting state with SSR](#persisting-state-with-ssr).
-- `serializer?` - The serializer to use for storing the state. Defaults to JSON.
+- `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the state of the store.
 - `onStorageError?` - Invoked with the error when the storage or the serializer throws, or with a `StorageUnavailableError` when no storage is available.
   The failed read or write is skipped and the state is left unchanged.
   Storage errors are not logged, so use this to surface them. A missing storage provider is also reported during SSR, where it can be safely ignored.
@@ -201,14 +201,11 @@ import { createVersionedSerializer } from "dharma-serializer";
 const store = createStore({
   persist: true,
   key: "todos",
-  initialState: { todos: [], filter: "all" },
-  serializer: createVersionedSerializer({
-    version: 1,
-    migrations: {
-      // Upgrades snapshots saved before versioning was added
-      1: (state) => ({ todos: state.items, filter: "all" }),
-    },
-  }),
+  initialState: { todos: [] as string[], filter: "all" },
+  // Version 0 was saved before versioning was added
+  serializer: createVersionedSerializer<{ items: string[] }>().migrate(
+    (state) => ({ todos: state.items, filter: "all" }),
+  ),
   onStorageError: (error) => reportError(error),
 });
 ```
@@ -221,7 +218,7 @@ localStorage.removeItem("todos");
 const store = createStore({
   persist: true,
   key: "todos-v2",
-  initialState: { todos: [], filter: "all" },
+  initialState: { todos: [] as string[], filter: "all" },
 });
 ```
 

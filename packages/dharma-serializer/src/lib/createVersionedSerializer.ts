@@ -2,23 +2,25 @@ import type { Serializer } from "dharma-core";
 import defaultSuperjson, { type SuperJSONResult } from "superjson";
 import { SnapshotVersionError } from "./SnapshotVersionError";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/** Upgrades a state from the previous version. */
-export type Migration = (state: any) => any;
-/* eslint-enable @typescript-eslint/no-explicit-any */
-
 export type VersionedSerializerOptions = {
-  /** The current version of the state. A non-negative integer. */
-  version: number;
-  /**
-   * Migrations keyed by the version they upgrade to. `migrations[2]` upgrades a state from version 1 to version 2.
-   *
-   * Snapshots saved without a version, e.g. by the default JSON serializer, are treated as version 0.
-   */
-  migrations?: Record<number, Migration>;
   /** The superjson instance to use, e.g. one with custom types registered. Defaults to the default superjson instance. */
   superjson?: Pick<typeof defaultSuperjson, "serialize" | "deserialize">;
 };
+
+export type VersionedSerializer<TState> = Serializer<TState> & {
+  /** The current version, which is the number of migrations. */
+  readonly version: number;
+  /**
+   * Returns a new serializer with a migration to the next version.
+   *
+   * @param migration - Upgrades a state of the current version to the next one.
+   */
+  migrate: <TNext>(
+    migration: (state: TState) => TNext,
+  ) => VersionedSerializer<TNext>;
+};
+
+type Migration = (state: unknown) => unknown;
 
 type VersionedSnapshot = { version: number; state: unknown };
 
@@ -28,38 +30,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isVersionedSnapshot = (value: unknown): value is VersionedSnapshot =>
   isObject(value) && typeof value.version === "number" && "state" in value;
 
-/**
- * Creates a serializer that stores the state with superjson along with a version number,
- * and migrates snapshots saved by older versions when they are read.
- *
- * @param options - The current version and the migrations to it.
- * @returns A serializer to pass as the `serializer` option of a persisted store.
- *
- * @example
- * ```ts
- * const store = createStore({
- *   persist: true,
- *   key: "todos",
- *   initialState: { todos: [], filter: "all" },
- *   serializer: createVersionedSerializer({
- *     version: 1,
- *     migrations: {
- *       1: (state) => ({ ...state, filter: "all" }),
- *     },
- *   }),
- * });
- * ```
- */
-export const createVersionedSerializer = ({
-  version: currentVersion,
-  migrations = {},
-  superjson = defaultSuperjson,
-}: VersionedSerializerOptions): Serializer => {
-  if (!Number.isInteger(currentVersion) || currentVersion < 0) {
-    throw new TypeError(
-      `[dharma-serializer] The version must be a non-negative integer, but got ${currentVersion}.`,
-    );
-  }
+const create = <TState>(
+  migrations: readonly Migration[],
+  superjson: NonNullable<VersionedSerializerOptions["superjson"]>,
+): VersionedSerializer<TState> => {
+  const currentVersion = migrations.length;
 
   const readSnapshot = (snapshot: string): VersionedSnapshot => {
     const parsed: unknown = JSON.parse(snapshot);
@@ -76,10 +51,11 @@ export const createVersionedSerializer = ({
   };
 
   return {
+    version: currentVersion,
     stringify: (state) =>
       JSON.stringify(superjson.serialize({ version: currentVersion, state })),
     parse: (snapshot) => {
-      let { version, state } = readSnapshot(snapshot);
+      const { version, state } = readSnapshot(snapshot);
 
       if (
         !Number.isInteger(version) ||
@@ -89,20 +65,39 @@ export const createVersionedSerializer = ({
         throw new SnapshotVersionError(version, currentVersion);
       }
 
-      while (version < currentVersion) {
-        const migrate = migrations[version + 1];
-
-        if (!migrate) {
-          throw new Error(
-            `[dharma-serializer] No migration was found from version ${version} to ${version + 1}.`,
-          );
-        }
-
-        state = migrate(state);
-        version++;
-      }
-
-      return state;
+      return migrations
+        .slice(version)
+        .reduce((prev, migrate) => migrate(prev), state) as TState;
     },
+    migrate: <TNext>(migration: (state: TState) => TNext) =>
+      create<TNext>([...migrations, migration as Migration], superjson),
   };
 };
+
+/**
+ * Creates a serializer that stores the state with superjson along with a version number,
+ * and migrates snapshots saved by older versions when they are read.
+ *
+ * Add a migration with `.migrate()` whenever the shape of the state changes.
+ * Each migration receives the state returned by the previous one, and the version is the number of migrations.
+ *
+ * @template TState - The state of version 0. Snapshots saved without a version, e.g. by the default JSON serializer, are treated as version 0.
+ * @param options - Options for the serializer.
+ * @returns A serializer to pass as the `serializer` option of a persisted store.
+ *
+ * @example
+ * ```ts
+ * const store = createStore({
+ *   persist: true,
+ *   key: "todos",
+ *   initialState: { todos: [] as string[], filter: "all" },
+ *   serializer: createVersionedSerializer<{ todos: string[] }>().migrate(
+ *     (state) => ({ ...state, filter: "all" }),
+ *   ),
+ * });
+ * ```
+ */
+export const createVersionedSerializer = <TState = unknown>({
+  superjson = defaultSuperjson,
+}: VersionedSerializerOptions = {}): VersionedSerializer<TState> =>
+  create<TState>([], superjson);

@@ -27,18 +27,15 @@ import { createVersionedSerializer } from "dharma-serializer";
 export const store = createStore({
   persist: true,
   key: "todos",
-  initialState: { todos: [], filter: "all" },
-  serializer: createVersionedSerializer({
-    version: 1,
-    migrations: {
-      // Upgrades snapshots saved before versioning was added
-      1: (state) => ({ todos: state.items, filter: "all" }),
-    },
-  }),
+  initialState: { todos: [] as string[], filter: "all" },
+  // Version 0 was saved before versioning was added
+  serializer: createVersionedSerializer<{ items: string[] }>().migrate(
+    (state) => ({ todos: state.items, filter: "all" }),
+  ),
 });
 ```
 
-When the state changes again, increase `version` and add a migration to it. Migrations are keyed by the version they upgrade to.
+When the state changes again, add another `.migrate()` to the end. Each migration receives the state returned by the previous one, and `createStore` checks that the last one returns the state of the store.
 
 ## Documentation
 
