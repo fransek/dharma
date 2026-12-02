@@ -53,6 +53,10 @@ export default defineConfig({
           ],
         },
         {
+          label: "Serializer",
+          items: ["serializer/createversionedserializer"],
+        },
+        {
           label: "Changelogs",
           collapsed: true,
           items: [
@@ -64,6 +68,11 @@ export default defineConfig({
             {
               link: "https://github.com/fransek/dharma/blob/main/packages/dharma-react/CHANGELOG.md",
               label: "dharma-react",
+              attrs: { target: "_blank" },
+            },
+            {
+              link: "https://github.com/fransek/dharma/blob/main/packages/dharma-serializer/CHANGELOG.md",
+              label: "dharma-serializer",
               attrs: { target: "_blank" },
             },
           ],

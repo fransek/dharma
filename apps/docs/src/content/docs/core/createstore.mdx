@@ -84,7 +84,9 @@ onChange: async ({ get, set }) => {
 <Aside>
   When persisting state it must be serializable. The default serializer is JSON
   which has some limitations. If you need more versatility
-  [superjson](https://github.com/flightcontrolhq/superjson) is recommended.
+  [superjson](https://github.com/flightcontrolhq/superjson) is recommended, or
+  [`dharma-serializer`](/serializer/createversionedserializer), which builds on
+  superjson and adds versioning and migrations.
 </Aside>
 
 ## Usage
@@ -190,67 +192,26 @@ const store = createStore({
 
 ### Migrating persisted state
 
-When the shape of a persisted state changes, snapshots saved by an earlier version of your app no longer match it. To migrate them, use a serializer that stores a version number next to the state and upgrades older snapshots when they are read:
+When the shape of a persisted state changes, snapshots saved by an earlier version of your app no longer match it. [`createVersionedSerializer`](/serializer/createversionedserializer) from `dharma-serializer` stores a version number with the state and migrates older snapshots when they are read:
 
 ```ts
-import { createStore, Serializer } from "dharma-core";
-
-type State = { todos: string[]; filter: "all" | "done" };
-
-const CURRENT_VERSION = 2;
-
-type Migration = (state: Record<string, unknown>) => Record<string, unknown>;
-
-// Each migration upgrades a snapshot from its key's version to the next one
-const migrations: Record<number, Migration> = {
-  // Snapshots saved before versioning was added are treated as version 0
-  0: (state) => ({ todos: state.items ?? [] }),
-  1: (state) => ({ ...state, filter: "all" }),
-};
-
-const versionedSerializer: Serializer = {
-  stringify: (state) => JSON.stringify({ version: CURRENT_VERSION, state }),
-  parse: (snapshot) => {
-    const parsed = JSON.parse(snapshot);
-    const isVersioned = typeof parsed?.version === "number";
-    let version: number = isVersioned ? parsed.version : 0;
-    let state = isVersioned ? parsed.state : parsed;
-
-    if (version > CURRENT_VERSION) {
-      throw new Error(`Unknown version: ${version}`);
-    }
-
-    while (version < CURRENT_VERSION) {
-      state = migrations[version](state);
-      version++;
-    }
-
-    return state;
-  },
-};
-
-const initialState: State = { todos: [], filter: "all" };
+import { createStore } from "dharma-core";
+import { createVersionedSerializer } from "dharma-serializer";
 
 const store = createStore({
   persist: true,
   key: "todos",
-  initialState,
-  serializer: versionedSerializer,
+  initialState: { todos: [], filter: "all" },
+  serializer: createVersionedSerializer({
+    version: 1,
+    migrations: {
+      // Upgrades snapshots saved before versioning was added
+      1: (state) => ({ todos: state.items, filter: "all" }),
+    },
+  }),
   onStorageError: (error) => reportError(error),
 });
 ```
-
-The migrated state is written back to storage, so each snapshot is only migrated once. When a migration is added, bump `CURRENT_VERSION` and add a migration from the previous version. Keep the old migrations, since users may skip versions of your app.
-
-If the snapshot can't be migrated, throw from `parse`. The error is passed to `onStorageError`, and the store keeps its initial state without overwriting the snapshot until the state changes.
-
-<Aside>
-  Throwing on versions newer than `CURRENT_VERSION` matters. After a rollback,
-  or in a tab still running an older version of your app, the storage can
-  contain snapshots the code doesn't understand. Since persisted stores sync
-  with changes made in other tabs, an older tab would otherwise load a newer
-  snapshot as if it were its own.
-</Aside>
 
 If you don't need to keep the old state, changing the `key` is simpler. The store then starts from the initial state, and the old snapshot is left in storage until you remove it:
 
@@ -260,7 +221,7 @@ localStorage.removeItem("todos");
 const store = createStore({
   persist: true,
   key: "todos-v2",
-  initialState,
+  initialState: { todos: [], filter: "all" },
 });
 ```
 

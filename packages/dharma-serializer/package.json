@@ -1,0 +1,80 @@
+{
+  "name": "dharma-serializer",
+  "version": "0.0.0",
+  "type": "module",
+  "author": "Frans Ekman <fransedvinekman@gmail.com>",
+  "license": "MIT",
+  "description": "A versioned superjson serializer with migrations for persisted Dharma stores",
+  "keywords": [
+    "state",
+    "store",
+    "state management",
+    "persist",
+    "serializer",
+    "superjson",
+    "migration"
+  ],
+  "homepage": "https://github.com/fransek/dharma/tree/main/packages/dharma-serializer#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fransek/dharma.git",
+    "directory": "packages/dharma-serializer"
+  },
+  "bugs": {
+    "url": "https://github.com/fransek/dharma/issues"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./*": {
+      "import": {
+        "types": "./dist/esm/lib/*.d.ts",
+        "default": "./dist/esm/lib/*.js"
+      },
+      "require": {
+        "types": "./dist/cjs/lib/*.d.ts",
+        "default": "./dist/cjs/lib/*.js"
+      }
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && rollup -c",
+    "dev": "rollup -c -w",
+    "test": "vitest --run",
+    "test:watch": "vitest",
+    "coverage": "vitest --run --coverage --passWithNoTests",
+    "lint": "eslint"
+  },
+  "publishConfig": {
+    "provenance": true
+  },
+  "dependencies": {
+    "superjson": "^2.2.6"
+  },
+  "devDependencies": {
+    "dharma-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "dharma-core": ">=0.16.0"
+  },
+  "peerDependenciesMeta": {
+    "dharma-core": {
+      "optional": true
+    }
+  }
+}
