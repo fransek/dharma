@@ -93,6 +93,8 @@ const store = createStore({
   with the `serializer` option (The default is the native JSON serializer).
 </Aside>
 
+If the shape of a persisted state changes between versions of your app, see [Migrating persisted state](/core/createstore#migrating-persisted-state).
+
 ## Derived state
 
 Sometimes, you need to compute a value based on the state of a store. Dharma provides the [`derive`](/core/derive) function for this purpose.
