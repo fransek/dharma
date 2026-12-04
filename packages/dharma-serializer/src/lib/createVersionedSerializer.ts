@@ -87,14 +87,18 @@ const create = <TState>(
  *
  * @example
  * ```ts
- * const store = createStore({
- *   persist: true,
- *   key: "todos",
- *   initialState: { todos: [] as string[], filter: "all" },
- *   serializer: createVersionedSerializer<{ todos: string[] }>().migrate(
- *     (state) => ({ ...state, filter: "all" }),
- *   ),
- * });
+ * interface TodoStateV0 {
+ *   todos: string[];
+ * }
+ *
+ * interface TodoStateV1 {
+ *   todos: string[];
+ *   filter: string;
+ * }
+ *
+ * const todoSerializer = createVersionedSerializer<TodoStateV0>().migrate(
+ *   (state): TodoStateV1 => ({ ...state, filter: "all" }),
+ * );
  * ```
  */
 export const createVersionedSerializer = <TState = unknown>({

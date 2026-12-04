@@ -18,24 +18,47 @@ pnpm add dharma-core dharma-serializer
 yarn add dharma-core dharma-serializer
 ```
 
-2. Create a persisted store with a versioned serializer:
+2. Declare an interface for each version of the state, and create the serializer:
 
 ```ts
-import { createStore } from "dharma-core";
+// todoSerializer.ts
 import { createVersionedSerializer } from "dharma-serializer";
 
-export const store = createStore({
+// Saved before versioning was added
+export interface TodoStateV0 {
+  items: string[];
+}
+
+export interface TodoStateV1 {
+  todos: string[];
+  filter: string;
+}
+
+export type TodoState = TodoStateV1;
+
+export const todoSerializer = createVersionedSerializer<TodoStateV0>().migrate(
+  (state): TodoStateV1 => ({ todos: state.items, filter: "all" }),
+);
+```
+
+3. Use it in a persisted store:
+
+```ts
+// todoStore.ts
+import { createStore } from "dharma-core";
+import { TodoState, todoSerializer } from "./todoSerializer";
+
+const initialState: TodoState = { todos: [], filter: "all" };
+
+export const todoStore = createStore({
   persist: true,
   key: "todos",
-  initialState: { todos: [] as string[], filter: "all" },
-  // Version 0 was saved before versioning was added
-  serializer: createVersionedSerializer<{ items: string[] }>().migrate(
-    (state) => ({ todos: state.items, filter: "all" }),
-  ),
+  initialState,
+  serializer: todoSerializer,
 });
 ```
 
-When the state changes again, add another `.migrate()` to the end. Each migration receives the state returned by the previous one, and `createStore` checks that the last one returns the state of the store.
+When the state changes again, add an interface for the new version and another `.migrate()` to the end. Each migration receives the state returned by the previous one, and `createStore` checks that the last one returns the state of the store.
 
 ## Documentation
 

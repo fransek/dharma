@@ -55,7 +55,9 @@ When a snapshot can't be read, the serializer throws. The error is passed to the
 
 ## Type safety
 
-Each migration receives the state returned by the previous one, so only the state of version 0 needs to be declared. `createStore` checks that the state returned by the last migration matches its own state, so forgetting a migration is a type error.
+Each migration receives the state returned by the previous one, and `createStore` checks that the state returned by the last migration matches its own state, so forgetting a migration is a type error.
+
+Declare an interface for each version, suffixed with its version number, and annotate each migration's return type with it. Each migration is then checked against the shape of its version instead of only being inferred, and the interfaces document how the state has changed over time. Keep the interfaces and the serializer in their own module, so the store stays the same as versions are added.
 
 <Aside type="caution">
   The state of version 0 is a claim about the data in storage, which isn't
@@ -68,42 +70,73 @@ Each migration receives the state returned by the previous one, so only the stat
 ### Basic example
 
 ```ts
-import { createStore } from "dharma-core";
+// todoSerializer.ts
 import { createVersionedSerializer } from "dharma-serializer";
 
-type Todo = { title: string; createdAt: Date };
+export interface Todo {
+  title: string;
+  createdAt: Date;
+}
 
-const store = createStore({
-  persist: true,
-  key: "todos",
-  initialState: { todos: [] as Todo[], filter: "all" },
-  serializer: createVersionedSerializer<{ todos: string[] }>()
-    // Version 1 adds a filter
-    .migrate((state) => ({ ...state, filter: "all" }))
-    // Version 2 stores todos as objects instead of titles
-    .migrate((state) => ({
+export interface TodoStateV0 {
+  todos: string[];
+}
+
+// Adds a filter
+export interface TodoStateV1 {
+  todos: string[];
+  filter: string;
+}
+
+// Stores todos as objects instead of titles
+export interface TodoStateV2 {
+  todos: Todo[];
+  filter: string;
+}
+
+export type TodoState = TodoStateV2;
+
+export const todoSerializer = createVersionedSerializer<TodoStateV0>()
+  .migrate((state): TodoStateV1 => ({ ...state, filter: "all" }))
+  .migrate(
+    (state): TodoStateV2 => ({
       ...state,
       todos: state.todos.map((title) => ({ title, createdAt: new Date() })),
-    })),
+    }),
+  );
+```
+
+```ts
+// todoStore.ts
+import { createStore } from "dharma-core";
+import { TodoState, todoSerializer } from "./todoSerializer";
+
+const initialState: TodoState = { todos: [], filter: "all" };
+
+export const todoStore = createStore({
+  persist: true,
+  key: "todos",
+  initialState,
+  serializer: todoSerializer,
   onStorageError: (error) => reportError(error),
 });
 ```
 
-When the state changes again, add another migration to the end. Don't remove or reorder migrations, since the version is the number of migrations.
+When the state changes again, add an interface for the new version, point `TodoState` to it, and add another migration to the end. Don't remove or reorder migrations, since the version is the number of migrations.
 
 ### Migrating from another serializer
 
 Snapshots without a version are treated as version 0. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createVersionedSerializer` without losing its state. If the state hasn't changed, use the current state as version 0:
 
 ```ts
-type State = { todos: Todo[]; filter: string };
+export interface TodoStateV0 {
+  todos: Todo[];
+  filter: string;
+}
 
-const store = createStore({
-  persist: true,
-  key: "todos",
-  initialState: { todos: [], filter: "all" } as State,
-  serializer: createVersionedSerializer<State>(),
-});
+export type TodoState = TodoStateV0;
+
+export const todoSerializer = createVersionedSerializer<TodoStateV0>();
 ```
 
 <Aside type="caution">

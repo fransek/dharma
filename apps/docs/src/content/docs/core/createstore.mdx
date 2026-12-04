@@ -195,20 +195,43 @@ const store = createStore({
 When the shape of a persisted state changes, snapshots saved by an earlier version of your app no longer match it. [`createVersionedSerializer`](/serializer/createversionedserializer) from `dharma-serializer` stores a version number with the state and migrates older snapshots when they are read:
 
 ```ts
-import { createStore } from "dharma-core";
+// todoSerializer.ts
 import { createVersionedSerializer } from "dharma-serializer";
 
-const store = createStore({
+// Saved before versioning was added
+export interface TodoStateV0 {
+  items: string[];
+}
+
+export interface TodoStateV1 {
+  todos: string[];
+  filter: string;
+}
+
+export type TodoState = TodoStateV1;
+
+export const todoSerializer = createVersionedSerializer<TodoStateV0>().migrate(
+  (state): TodoStateV1 => ({ todos: state.items, filter: "all" }),
+);
+```
+
+```ts
+// todoStore.ts
+import { createStore } from "dharma-core";
+import { TodoState, todoSerializer } from "./todoSerializer";
+
+const initialState: TodoState = { todos: [], filter: "all" };
+
+export const todoStore = createStore({
   persist: true,
   key: "todos",
-  initialState: { todos: [] as string[], filter: "all" },
-  // Version 0 was saved before versioning was added
-  serializer: createVersionedSerializer<{ items: string[] }>().migrate(
-    (state) => ({ todos: state.items, filter: "all" }),
-  ),
+  initialState,
+  serializer: todoSerializer,
   onStorageError: (error) => reportError(error),
 });
 ```
+
+When the state changes again, add an interface for the new version and another migration to the serializer.
 
 If you don't need to keep the old state, changing the `key` is simpler. The store then starts from the initial state, and the old snapshot is left in storage until you remove it:
 
@@ -218,7 +241,7 @@ localStorage.removeItem("todos");
 const store = createStore({
   persist: true,
   key: "todos-v2",
-  initialState: { todos: [] as string[], filter: "all" },
+  initialState,
 });
 ```
 
