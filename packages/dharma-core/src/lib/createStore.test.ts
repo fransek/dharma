@@ -1,5 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from "vitest";
 import { Serializer, StorageAPI } from "../types/types";
 import { createEffect } from "./createEffect";
 import { createStore } from "./createStore";
@@ -375,6 +383,31 @@ describe("createStore", () => {
       });
       store.set({ count: 1 });
       expect(customSerializer.stringify).toHaveBeenCalledWith({ count: 1 });
+    });
+
+    it("should check the serializer against the state type", () => {
+      const numberSerializer: Serializer<{ count: number }> = {
+        stringify: (value) => String(value.count),
+        parse: (value) => ({ count: Number(value) }),
+      };
+      const stringSerializer: Serializer<{ count: string }> = {
+        stringify: (value) => value.count,
+        parse: (value) => ({ count: value }),
+      };
+      const untypedSerializer: Serializer = {
+        stringify: (value) => JSON.stringify(value),
+        parse: (value) => JSON.parse(value),
+      };
+      const config = { persist: true as const, key, initialState };
+
+      createStore({ ...config, serializer: JSON });
+      createStore({ ...config, serializer: untypedSerializer });
+      const store = createStore({ ...config, serializer: numberSerializer });
+      // @ts-expect-error The serializer produces a different state
+      createStore({ ...config, serializer: stringSerializer });
+
+      // The serializer doesn't affect the inferred state
+      expectTypeOf(store.get()).toEqualTypeOf<{ count: number }>();
     });
 
     it("should use custom storage", () => {

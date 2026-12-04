@@ -81,9 +81,11 @@ export type StorageAPI = {
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export type Serializer = {
-  stringify: (value: any) => string;
-  parse: (value: string) => any;
+/** Converts the state to and from a string for storage. Defaults to any state, like `JSON`. */
+export type Serializer<TState = any> = {
+  // Method syntax keeps serializers that accept a wider value, like `JSON`, assignable
+  stringify(value: TState): string;
+  parse: (value: string) => TState;
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -92,15 +94,16 @@ export type NoPersistConfig = {
   persist?: false;
 };
 
-export type PersistConfig = {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type PersistConfig<TState = any> = {
   /** Whether to persist the state of the store. */
   persist: true;
   /** The unique key used to identify this store in storage. Required if `persist` is true. */
   key: string;
   /** The storage to use for persisting the state. Defaults to local storage if available. */
   storage?: StorageAPI;
-  /** The serializer to use for storing the state. Defaults to JSON. */
-  serializer?: Serializer;
+  /** The serializer to use for storing the state. Must produce the state of the store. Defaults to JSON. */
+  serializer?: Serializer<NoInfer<TState>>;
   /**
    * When to initially synchronize the store's state with the storage. Defaults to "load".
    *
@@ -112,7 +115,7 @@ export type PersistConfig = {
 };
 
 export type StoreConfig<TState, TActions> = BaseConfig<TState, TActions> &
-  (PersistConfig | NoPersistConfig);
+  (PersistConfig<TState> | NoPersistConfig);
 
 /** @deprecated Use `StateContext` instead. */
 export type StoreEventContext<TState> = StateContext<TState>;
