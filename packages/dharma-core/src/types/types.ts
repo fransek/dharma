@@ -94,16 +94,13 @@ export type NoPersistConfig = {
   persist?: false;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type PersistConfig<TState = any> = {
+type PersistBaseConfig = {
   /** Whether to persist the state of the store. */
   persist: true;
   /** The unique key used to identify this store in storage. Required if `persist` is true. */
   key: string;
   /** The storage to use for persisting the state. Defaults to local storage if available. */
   storage?: StorageAPI;
-  /** The serializer to use for storing the state. Must produce the state of the store. Defaults to JSON. */
-  serializer?: Serializer<NoInfer<TState>>;
   /**
    * When to initially synchronize the store's state with the storage. Defaults to "load".
    *
@@ -114,8 +111,35 @@ export type PersistConfig<TState = any> = {
   onStorageError?: (error: unknown) => void;
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type PersistConfig<TState = any> = PersistBaseConfig & {
+  /** Selects the part of the state to persist. Defaults to the whole state. */
+  partialize?: undefined;
+  /** The serializer to use for storing the state. Must produce the state of the store. Defaults to JSON. */
+  serializer?: Serializer<NoInfer<TState>>;
+};
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type PartialPersistConfig<
+  TState = any,
+  TPersisted = any,
+> = PersistBaseConfig & {
+  /**
+   * Selects the part of the state to persist. Defaults to the whole state.
+   *
+   * When loaded, the persisted part is merged into the state, so values that aren't persisted keep their current values.
+   */
+  partialize: (state: TState) => TPersisted;
+  /** The serializer to use for storing the persisted part of the state. Defaults to JSON. */
+  serializer?: Serializer<NoInfer<TPersisted>>;
+};
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 export type StoreConfig<TState, TActions> = BaseConfig<TState, TActions> &
   (PersistConfig<TState> | NoPersistConfig);
+
+export type PartialPersistStoreConfig<TState, TActions, TPersisted> =
+  BaseConfig<TState, TActions> & PartialPersistConfig<TState, TPersisted>;
 
 /** @deprecated Use `StateContext` instead. */
 export type StoreEventContext<TState> = StateContext<TState>;

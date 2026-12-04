@@ -1,5 +1,11 @@
 import { StorageUnavailableError } from "../lib/StorageUnavailableError";
-import { SetState, StorageAPI, StoreConfig } from "../types/types";
+import {
+  PartialPersistStoreConfig,
+  Serializer,
+  SetState,
+  StorageAPI,
+  StoreConfig,
+} from "../types/types";
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | null)?.then === "function";
@@ -14,7 +20,9 @@ const getDefaultStorage = (): StorageAPI | undefined => {
 };
 
 export const createStorageAdapter = <TState, TActions>(
-  config: StoreConfig<TState, TActions>,
+  config:
+    | StoreConfig<TState, TActions>
+    | PartialPersistStoreConfig<TState, TActions, Partial<TState>>,
   get: () => TState,
   set: SetState<TState>,
 ) => {
@@ -30,12 +38,9 @@ export const createStorageAdapter = <TState, TActions>(
   const storage =
     config.storage ?? (IS_BROWSER ? getDefaultStorage() : undefined);
 
-  const {
-    key,
-    serializer = JSON,
-    syncWithStorageOn = "load",
-    onStorageError,
-  } = config;
+  const { key, syncWithStorageOn = "load", onStorageError } = config;
+  const serializer: Serializer<Partial<TState>> = config.serializer ?? JSON;
+  const partialize = config.partialize ?? ((state: TState) => state);
 
   if (!storage) {
     onStorageError?.(new StorageUnavailableError(key));
@@ -43,7 +48,7 @@ export const createStorageAdapter = <TState, TActions>(
   }
 
   const syncWithSnapshot = async () => {
-    let nextState: TState;
+    let nextState: Partial<TState>;
 
     try {
       const prevState = get();
@@ -58,7 +63,10 @@ export const createStorageAdapter = <TState, TActions>(
         }
       }
 
-      if (!currentSnapshot || currentSnapshot === serializer.stringify(get())) {
+      if (
+        !currentSnapshot ||
+        currentSnapshot === serializer.stringify(partialize(get()))
+      ) {
         return;
       }
 
@@ -97,7 +105,7 @@ export const createStorageAdapter = <TState, TActions>(
   const onChange = async (newState: TState) => {
     try {
       let currentSnapshot = storage.getItem(key);
-      const newSnapshot = serializer.stringify(newState);
+      const newSnapshot = serializer.stringify(partialize(newState));
 
       if (isThenable(currentSnapshot)) {
         currentSnapshot = await currentSnapshot;

@@ -410,6 +410,88 @@ describe("createStore", () => {
       expectTypeOf(store.get()).toEqualTypeOf<{ count: number }>();
     });
 
+    describe("partialize", () => {
+      const state = { count: 0, loading: false };
+      const partialize = ({ count }: typeof state) => ({ count });
+
+      it("should only persist the selected part of the state", () => {
+        const store = createStore({
+          persist: true,
+          key,
+          initialState: state,
+          partialize,
+        });
+        store.set({ count: 1, loading: true });
+        expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ count: 1 });
+      });
+
+      it("should merge the persisted part into the initial state on load", () => {
+        localStorage.setItem(key, JSON.stringify({ count: 5 }));
+        const store = createStore({
+          persist: true,
+          key,
+          initialState: { count: 0, loading: true },
+          partialize,
+        });
+        expect(store.get()).toEqual({ count: 5, loading: true });
+      });
+
+      it("should not write when only unpersisted values change", () => {
+        const setItem = vi.spyOn(Storage.prototype, "setItem");
+        const store = createStore({
+          persist: true,
+          key,
+          initialState: state,
+          partialize,
+        });
+        store.set({ count: 1 });
+        expect(setItem).toHaveBeenCalledTimes(1);
+        store.set({ loading: true });
+        expect(setItem).toHaveBeenCalledTimes(1);
+      });
+
+      it("should keep unpersisted values when syncing with storage", () => {
+        const store = createStore({
+          persist: true,
+          key,
+          initialState: state,
+          partialize,
+        });
+        store.subscribe(listener);
+        store.set({ loading: true });
+        localStorage.setItem(key, JSON.stringify({ count: 3 }));
+        window.dispatchEvent(new Event("focus"));
+        expect(store.get()).toEqual({ count: 3, loading: true });
+      });
+
+      it("should check the serializer against the persisted part", () => {
+        const countSerializer: Serializer<{ count: number }> = {
+          stringify: (value) => String(value.count),
+          parse: (value) => ({ count: Number(value) }),
+        };
+        const config = { persist: true as const, key, initialState: state };
+
+        createStore({ ...config, partialize, serializer: countSerializer });
+        createStore({ ...config, partialize, serializer: JSON });
+        // @ts-expect-error The serializer doesn't produce the full state
+        createStore({ ...config, serializer: countSerializer });
+        // @ts-expect-error The persisted values must match the state
+        createStore({
+          ...config,
+          partialize: ({ count }) => ({ count: String(count) }),
+        });
+        // Inline partialize with a typed serializer
+        createStore({
+          ...config,
+          partialize: ({ count }) => ({ count }),
+          serializer: countSerializer,
+        });
+        const store = createStore({ ...config, partialize });
+
+        expectTypeOf(store.get()).toEqualTypeOf<typeof state>();
+      });
+    });
+
     it("should use custom storage", () => {
       const customStorage: StorageAPI = {
         getItem: vi.fn(),
