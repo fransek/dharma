@@ -183,15 +183,35 @@ describe("createVersionedSerializer", () => {
       });
 
     it("should check the serializer against the state type", () => {
+      // @ts-expect-error The serializer is missing the filter
       createStore({
         persist: true,
         key,
         initialState,
-        // @ts-expect-error The serializer is missing the filter
         serializer: serializer.migrate(({ todos }) => ({ todos })),
       });
       // superjson is still accepted as an untyped serializer
       createStore({ persist: true, key, initialState, serializer: SuperJSON });
+    });
+
+    it("should only store the persisted part with partialize", () => {
+      localStorage.setItem(key, JSON.stringify({ items: ["a"] }));
+      const store = createStore({
+        persist: true,
+        key,
+        initialState: { ...initialState, loading: true },
+        partialize: ({ todos, filter }) => ({ todos, filter }),
+        serializer,
+      });
+      expect(store.get()).toEqual({
+        todos: ["a"],
+        filter: "all",
+        loading: true,
+      });
+      store.set({ loading: false });
+      expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+        json: { version: 1, state: { todos: ["a"], filter: "all" } },
+      });
     });
 
     it("should migrate the snapshot and persist the result", () => {

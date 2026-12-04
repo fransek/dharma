@@ -76,7 +76,9 @@ onChange: async ({ get, set }) => {
   The state is synchronized with the storage when the window gains focus, and when another tab changes local or session storage.
 - `syncWithStorageOn?` - When to initially synchronize the store's state with the storage. Defaults to "load".
   Set to "attach" when using SSR to avoid hydration errors. See [Persisting state with SSR](#persisting-state-with-ssr).
-- `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the state of the store.
+- `partialize?` - Selects the part of the state to persist. Defaults to the whole state.
+  When loaded, the persisted part is merged into the state, so values that aren't persisted keep their current values. See [Persisting part of the state](#persisting-part-of-the-state).
+- `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the persisted part of the state.
 - `onStorageError?` - Invoked with the error when the storage or the serializer throws, or with a `StorageUnavailableError` when no storage is available.
   The failed read or write is skipped and the state is left unchanged.
   Storage errors are not logged, so use this to surface them. A missing storage provider is also reported during SSR, where it can be safely ignored.
@@ -142,6 +144,38 @@ const store = createStore({
   }),
 });
 ```
+
+### Persisting part of the state
+
+Use `partialize` to leave values like loading and error states out of storage. Only the part it returns is saved, and when it is loaded, it is merged into the initial state:
+
+```ts
+import { createStore } from "dharma-core";
+import { Todo } from "./types";
+
+interface TodoState {
+  todos: Todo[];
+  filter: string;
+  loading: boolean;
+  error: string | null;
+}
+
+const initialState: TodoState = {
+  todos: [],
+  filter: "all",
+  loading: false,
+  error: null,
+};
+
+const store = createStore({
+  persist: true,
+  key: "todos",
+  initialState,
+  partialize: ({ todos, filter }) => ({ todos, filter }),
+});
+```
+
+Changes to values that aren't persisted don't write to storage.
 
 ### Persisting state with SSR
 
