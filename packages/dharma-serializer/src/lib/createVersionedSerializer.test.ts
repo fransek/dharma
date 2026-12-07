@@ -24,27 +24,30 @@ describe("createVersionedSerializer", () => {
     expect(serializer.parse(serializer.stringify(state))).toEqual(state);
   });
 
-  it("should store the version with the state", () => {
+  it("should store the version beside the superjson output", () => {
     const serializer = createVersionedSerializer()
       .migrate((state) => state)
       .migrate((state) => state);
-    expect(JSON.parse(serializer.stringify({ count: 1 }))).toEqual({
-      json: { version: 2, state: { count: 1 } },
+    const date = new Date("2026-01-01");
+    expect(JSON.parse(serializer.stringify({ count: 1, date }))).toEqual({
+      json: { count: 1, date: date.toISOString() },
+      meta: { values: { date: ["Date"] }, v: 1 },
+      version: 3,
     });
   });
 
-  it("should set the version to the number of migrations", () => {
-    const v0 = createVersionedSerializer();
-    const v1 = v0.migrate((state) => state);
+  it("should start at version 1 and add one for each migration", () => {
+    const v1 = createVersionedSerializer();
     const v2 = v1.migrate((state) => state);
-    expect([v0.version, v1.version, v2.version]).toEqual([0, 1, 2]);
+    const v3 = v2.migrate((state) => state);
+    expect([v1.version, v2.version, v3.version]).toEqual([1, 2, 3]);
   });
 
   it("should not change the serializer it migrates from", () => {
-    const v0 = createVersionedSerializer<{ count: number }>();
-    v0.migrate((state) => ({ total: state.count }));
-    expect(v0.version).toBe(0);
-    expect(v0.parse(v0.stringify({ count: 1 }))).toEqual({ count: 1 });
+    const v1 = createVersionedSerializer<{ count: number }>();
+    v1.migrate((state) => ({ total: state.count }));
+    expect(v1.version).toBe(1);
+    expect(v1.parse(v1.stringify({ count: 1 }))).toEqual({ count: 1 });
   });
 
   it("should load snapshots of the current version as is", () => {
@@ -55,7 +58,7 @@ describe("createVersionedSerializer", () => {
     expect(migrate).not.toHaveBeenCalled();
   });
 
-  it("should treat JSON snapshots as version 0", () => {
+  it("should treat JSON snapshots as version 1", () => {
     const serializer = createVersionedSerializer<{ count: number }>().migrate(
       (state) => ({ total: state.count }),
     );
@@ -64,7 +67,7 @@ describe("createVersionedSerializer", () => {
     });
   });
 
-  it("should treat JSON snapshots that aren't objects as version 0", () => {
+  it("should treat JSON snapshots that aren't objects as version 1", () => {
     const serializer = createVersionedSerializer<number[]>().migrate(
       (state) => ({ items: state }),
     );
@@ -73,7 +76,7 @@ describe("createVersionedSerializer", () => {
     });
   });
 
-  it("should treat unversioned superjson snapshots as version 0", () => {
+  it("should treat unversioned superjson snapshots as version 1", () => {
     const serializer = createVersionedSerializer<{ date: Date }>().migrate(
       (state) => ({ ...state, migrated: true }),
     );
@@ -86,35 +89,35 @@ describe("createVersionedSerializer", () => {
 
   it("should run the migrations after the snapshot's version in order", () => {
     const calls: number[] = [];
-    const v1 = createVersionedSerializer<object>().migrate(
-      (state) => (calls.push(1), { ...state, a: true }),
+    const v2 = createVersionedSerializer<object>().migrate(
+      (state) => (calls.push(2), { ...state, a: true }),
     );
-    const v3 = v1
-      .migrate((state) => (calls.push(2), { ...state, b: true }))
-      .migrate((state) => (calls.push(3), { ...state, c: true }));
-    expect(v3.parse(v1.stringify({ a: true }))).toEqual({
+    const v4 = v2
+      .migrate((state) => (calls.push(3), { ...state, b: true }))
+      .migrate((state) => (calls.push(4), { ...state, c: true }));
+    expect(v4.parse(v2.stringify({ a: true }))).toEqual({
       a: true,
       b: true,
       c: true,
     });
-    expect(calls).toEqual([2, 3]);
+    expect(calls).toEqual([3, 4]);
   });
 
   it("should throw a SnapshotVersionError for newer versions", () => {
     const v1 = createVersionedSerializer();
-    const v2 = v1.migrate((state) => state).migrate((state) => state);
-    const parse = () => v1.parse(v2.stringify({}));
+    const v3 = v1.migrate((state) => state).migrate((state) => state);
+    const parse = () => v1.parse(v3.stringify({}));
     expect(parse).toThrow(SnapshotVersionError);
     expect(parse).toThrow(
-      expect.objectContaining({ version: 2, currentVersion: 0 }),
+      expect.objectContaining({ version: 3, currentVersion: 1 }),
     );
   });
 
-  it.each([-1, 1.5])(
+  it.each([0, -1, 1.5, "2"])(
     "should throw a SnapshotVersionError for version %s",
     (version) => {
       const serializer = createVersionedSerializer().migrate((s) => s);
-      const snapshot = JSON.stringify({ json: { version, state: {} } });
+      const snapshot = JSON.stringify({ json: {}, version });
       expect(() => serializer.parse(snapshot)).toThrow(SnapshotVersionError);
     },
   );
@@ -151,7 +154,7 @@ describe("createVersionedSerializer", () => {
       todos: string[];
       filter: string;
     }>();
-    // Without a type argument, version 0 is unknown
+    // Without a type argument, version 1 is unknown
     createVersionedSerializer().migrate((state) => {
       expectTypeOf(state).toBeUnknown();
     });
@@ -219,7 +222,8 @@ describe("createVersionedSerializer", () => {
       const store = createTodoStore();
       expect(store.get()).toEqual({ todos: ["a"], filter: "all" });
       expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
-        json: { version: 1, state: { todos: ["a"], filter: "all" } },
+        json: { todos: ["a"], filter: "all" },
+        version: 2,
       });
     });
 
