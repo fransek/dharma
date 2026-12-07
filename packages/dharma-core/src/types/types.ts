@@ -113,33 +113,42 @@ type PersistBaseConfig = {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type PersistConfig<TState = any> = PersistBaseConfig & {
-  /** Selects the part of the state to persist. Defaults to the whole state. */
-  partialize?: undefined;
+  /** Transforms the state into the value to store. Defaults to the whole state. */
+  write?: undefined;
+  /** Applies a stored value to the state when it is loaded. Requires `write`. */
+  read?: undefined;
   /** The serializer to use for storing the state. Must produce the state of the store. Defaults to JSON. */
   serializer?: Serializer<NoInfer<TState>>;
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export type PartialPersistConfig<
+export type PersistTransformConfig<
   TState = any,
-  TPersisted = any,
+  TStored = any,
 > = PersistBaseConfig & {
   /**
-   * Selects the part of the state to persist. Defaults to the whole state.
-   *
-   * When loaded, the persisted part is merged into the state, so values that aren't persisted keep their current values.
+   * Transforms the state into the value to store, e.g. to leave out values that shouldn't be persisted.
+   * Declare it before `read`, so the stored value's type is inferred for `read`.
    */
-  partialize: (state: TState) => TPersisted;
-  /** The serializer to use for storing the persisted part of the state. Defaults to JSON. */
-  serializer?: Serializer<NoInfer<TPersisted>>;
+  write: (state: TState) => TStored;
+  /**
+   * Applies a stored value to the state when it is loaded, and returns the new state.
+   * Defaults to a shallow merge of the stored value into the state, which requires `write` to return part of the state.
+   */
+  read?: (stored: TStored, state: TState) => TState;
+  /** The serializer to use for storing the value returned by `write`. Defaults to JSON. */
+  serializer?: Serializer<NoInfer<TStored>>;
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 export type StoreConfig<TState, TActions> = BaseConfig<TState, TActions> &
   (PersistConfig<TState> | NoPersistConfig);
 
-export type PartialPersistStoreConfig<TState, TActions, TPersisted> =
-  BaseConfig<TState, TActions> & PartialPersistConfig<TState, TPersisted>;
+export type PersistTransformStoreConfig<TState, TActions, TStored> = BaseConfig<
+  TState,
+  TActions
+> &
+  PersistTransformConfig<TState, TStored>;
 
 /** @deprecated Use `StateContext` instead. */
 export type StoreEventContext<TState> = StateContext<TState>;

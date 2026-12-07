@@ -197,13 +197,13 @@ describe("createVersionedSerializer", () => {
       createStore({ persist: true, key, initialState, serializer: SuperJSON });
     });
 
-    it("should only store the persisted part with partialize", () => {
+    it("should only store the value returned by write", () => {
       localStorage.setItem(key, JSON.stringify({ items: ["a"] }));
       const store = createStore({
         persist: true,
         key,
         initialState: { ...initialState, loading: true },
-        partialize: ({ todos, filter }) => ({ todos, filter }),
+        write: ({ todos, filter }) => ({ todos, filter }),
         serializer,
       });
       expect(store.get()).toEqual({
@@ -213,7 +213,8 @@ describe("createVersionedSerializer", () => {
       });
       store.set({ loading: false });
       expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
-        json: { version: 1, state: { todos: ["a"], filter: "all" } },
+        json: { todos: ["a"], filter: "all" },
+        version: 2,
       });
     });
 

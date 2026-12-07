@@ -410,39 +410,39 @@ describe("createStore", () => {
       expectTypeOf(store.get()).toEqualTypeOf<{ count: number }>();
     });
 
-    describe("partialize", () => {
+    describe("write and read", () => {
       const state = { count: 0, loading: false };
-      const partialize = ({ count }: typeof state) => ({ count });
+      const write = ({ count }: typeof state) => ({ count });
 
-      it("should only persist the selected part of the state", () => {
+      it("should only store the value returned by write", () => {
         const store = createStore({
           persist: true,
           key,
           initialState: state,
-          partialize,
+          write,
         });
         store.set({ count: 1, loading: true });
         expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ count: 1 });
       });
 
-      it("should merge the persisted part into the initial state on load", () => {
+      it("should merge the stored value into the state by default", () => {
         localStorage.setItem(key, JSON.stringify({ count: 5 }));
         const store = createStore({
           persist: true,
           key,
           initialState: { count: 0, loading: true },
-          partialize,
+          write,
         });
         expect(store.get()).toEqual({ count: 5, loading: true });
       });
 
-      it("should not write when only unpersisted values change", () => {
+      it("should not write when only unstored values change", () => {
         const setItem = vi.spyOn(Storage.prototype, "setItem");
         const store = createStore({
           persist: true,
           key,
           initialState: state,
-          partialize,
+          write,
         });
         store.set({ count: 1 });
         expect(setItem).toHaveBeenCalledTimes(1);
@@ -450,12 +450,12 @@ describe("createStore", () => {
         expect(setItem).toHaveBeenCalledTimes(1);
       });
 
-      it("should keep unpersisted values when syncing with storage", () => {
+      it("should keep unstored values when syncing with storage", () => {
         const store = createStore({
           persist: true,
           key,
           initialState: state,
-          partialize,
+          write,
         });
         store.subscribe(listener);
         store.set({ loading: true });
@@ -464,29 +464,86 @@ describe("createStore", () => {
         expect(store.get()).toEqual({ count: 3, loading: true });
       });
 
-      it("should check the serializer against the persisted part", () => {
+      it("should apply the stored value with read", () => {
+        const initialState = { settings: { theme: "light", draft: "" } };
+        localStorage.setItem(key, JSON.stringify({ theme: "dark" }));
+        const store = createStore({
+          persist: true,
+          key,
+          initialState,
+          write: (state) => ({ theme: state.settings.theme }),
+          read: (stored, state) => ({
+            ...state,
+            settings: { ...state.settings, theme: stored.theme },
+          }),
+        });
+        expect(store.get()).toEqual({ settings: { theme: "dark", draft: "" } });
+        store.set({ settings: { theme: "dark", draft: "hello" } });
+        expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+          theme: "dark",
+        });
+      });
+
+      it("should store values in any shape", () => {
+        localStorage.setItem(key, JSON.stringify([5, "dark"]));
+        const store = createStore({
+          persist: true,
+          key,
+          initialState: { count: 0, theme: "light", loading: false },
+          write: (state) => [state.count, state.theme] as const,
+          read: ([count, theme], state) => ({ ...state, count, theme }),
+        });
+        expect(store.get()).toEqual({
+          count: 5,
+          theme: "dark",
+          loading: false,
+        });
+      });
+
+      it("should report errors thrown by read", () => {
+        localStorage.setItem(key, JSON.stringify({ count: 5 }));
+        const error = new Error("read");
+        const onStorageError = vi.fn();
+        const store = createStore({
+          persist: true,
+          key,
+          initialState: state,
+          write,
+          read: () => {
+            throw error;
+          },
+          onStorageError,
+        });
+        expect(store.get()).toEqual(state);
+        expect(onStorageError).toHaveBeenCalledWith(error);
+      });
+
+      it("should check the serializer against the stored value", () => {
         const countSerializer: Serializer<{ count: number }> = {
           stringify: (value) => String(value.count),
           parse: (value) => ({ count: Number(value) }),
         };
         const config = { persist: true as const, key, initialState: state };
 
-        createStore({ ...config, partialize, serializer: countSerializer });
-        createStore({ ...config, partialize, serializer: JSON });
+        createStore({ ...config, write, serializer: countSerializer });
+        createStore({ ...config, write, serializer: JSON });
         // @ts-expect-error The serializer doesn't produce the full state
         createStore({ ...config, serializer: countSerializer });
-        // @ts-expect-error The persisted values must match the state
+        // @ts-expect-error Without read, write must return part of the state
+        createStore({ ...config, write: ({ count }) => ({ total: count }) });
+        // @ts-expect-error read must return the full state
+        createStore({ ...config, write, read: ({ count }) => ({ count }) });
+        // Inline write and read with a typed serializer
         createStore({
           ...config,
-          partialize: ({ count }) => ({ count: String(count) }),
-        });
-        // Inline partialize with a typed serializer
-        createStore({
-          ...config,
-          partialize: ({ count }) => ({ count }),
+          write: ({ count }) => ({ count }),
+          read: (stored, state) => {
+            expectTypeOf(stored).toEqualTypeOf<{ count: number }>();
+            return { ...state, ...stored };
+          },
           serializer: countSerializer,
         });
-        const store = createStore({ ...config, partialize });
+        const store = createStore({ ...config, write });
 
         expectTypeOf(store.get()).toEqualTypeOf<typeof state>();
       });

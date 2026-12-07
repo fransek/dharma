@@ -65,7 +65,7 @@ Each migration receives the state returned by the previous one, and `createStore
 
 Declare an interface for each version, suffixed with its version number, and annotate each migration's return type with it. Each migration is then checked against the shape of its version instead of only being inferred, and the interfaces document how the state has changed over time. Keep the interfaces and the serializer in their own module, so the store stays the same as versions are added.
 
-If the store uses `partialize`, the serializer stores only the persisted part, so the interfaces describe that part instead of the whole state.
+If the store uses `write`, the serializer stores the value it returns, so the interfaces describe that value instead of the whole state.
 
 <Aside type="caution">
   The state of version 1 is a claim about the data in storage, which isn't
