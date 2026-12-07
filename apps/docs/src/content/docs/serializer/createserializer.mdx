@@ -1,6 +1,6 @@
 ---
-title: createVersionedSerializer
-description: createVersionedSerializer API reference.
+title: createSerializer
+description: createSerializer API reference.
 ---
 
 import { Aside } from "@astrojs/starlight/components";
@@ -8,7 +8,7 @@ import { Aside } from "@astrojs/starlight/components";
 Creates a serializer for persisted stores that stores the state with [superjson](https://github.com/flightcontrolhq/superjson) along with a version number, and migrates snapshots saved by older versions of your app when they are read.
 
 ```ts
-const serializer = createVersionedSerializer<TState>(options?)
+const serializer = createSerializer<TState>(options?)
   .migrate(migration)
   .migrate(migration);
 ```
@@ -77,7 +77,7 @@ Declare an interface for each version, suffixed with its version number, and ann
 
 ```ts
 // todoSerializer.ts
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 
 export interface Todo {
   title: string;
@@ -102,7 +102,7 @@ export interface TodoStateV3 {
 
 export type TodoState = TodoStateV3;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV1>()
+export const todoSerializer = createSerializer<TodoStateV1>()
   .migrate((state): TodoStateV2 => ({ ...state, filter: "all" }))
   .migrate(
     (state): TodoStateV3 => ({
@@ -132,7 +132,7 @@ When the state changes again, add an interface for the new version, point `TodoS
 
 ### Migrating from another serializer
 
-Snapshots without a version are treated as version 1. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createVersionedSerializer` without losing its state. If the state hasn't changed, use the current state as version 1:
+Snapshots without a version are treated as version 1. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createSerializer` without losing its state. If the state hasn't changed, use the current state as version 1:
 
 ```ts
 export interface TodoStateV1 {
@@ -142,7 +142,7 @@ export interface TodoStateV1 {
 
 export type TodoState = TodoStateV1;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV1>();
+export const todoSerializer = createSerializer<TodoStateV1>();
 ```
 
 <Aside type="caution">
@@ -158,13 +158,13 @@ Pass your own superjson instance to use custom types:
 
 ```ts
 import { SuperJSON } from "superjson";
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 import { Point } from "./point";
 
 const superjson = new SuperJSON();
 superjson.registerClass(Point);
 
-const serializer = createVersionedSerializer<{ point: Point }>({ superjson });
+const serializer = createSerializer<{ point: Point }>({ superjson });
 ```
 
 ### Handling version errors

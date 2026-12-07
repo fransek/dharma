@@ -22,7 +22,7 @@ yarn add dharma-core dharma-serializer
 
 ```ts
 // todoSerializer.ts
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 
 // Saved before versioning was added
 export interface TodoStateV1 {
@@ -36,7 +36,7 @@ export interface TodoStateV2 {
 
 export type TodoState = TodoStateV2;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV1>().migrate(
+export const todoSerializer = createSerializer<TodoStateV1>().migrate(
   (state): TodoStateV2 => ({ todos: state.items, filter: "all" }),
 );
 ```
@@ -62,4 +62,4 @@ When the state changes again, add an interface for the new version and another `
 
 ## Documentation
 
-For full documentation, visit [dharma.fransek.dev](https://dharma.fransek.dev/serializer/createversionedserializer).
+For full documentation, visit [dharma.fransek.dev](https://dharma.fransek.dev/serializer/createserializer).
