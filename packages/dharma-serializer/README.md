@@ -25,19 +25,19 @@ yarn add dharma-core dharma-serializer
 import { createVersionedSerializer } from "dharma-serializer";
 
 // Saved before versioning was added
-export interface TodoStateV0 {
+export interface TodoStateV1 {
   items: string[];
 }
 
-export interface TodoStateV1 {
+export interface TodoStateV2 {
   todos: string[];
   filter: string;
 }
 
-export type TodoState = TodoStateV1;
+export type TodoState = TodoStateV2;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV0>().migrate(
-  (state): TodoStateV1 => ({ todos: state.items, filter: "all" }),
+export const todoSerializer = createVersionedSerializer<TodoStateV1>().migrate(
+  (state): TodoStateV2 => ({ todos: state.items, filter: "all" }),
 );
 ```
 

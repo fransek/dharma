@@ -25,7 +25,7 @@ yarn add dharma-serializer
 
 ## Parameters
 
-- `TState` - The state of version 0. Defaults to `unknown`.
+- `TState` - The state of version 1. Defaults to `unknown`.
 - `options.superjson?` - The superjson instance to use, e.g. one with custom types registered. Defaults to the default superjson instance.
 
 ## Returns
@@ -33,11 +33,17 @@ yarn add dharma-serializer
 A serializer to pass as the `serializer` option of [`createStore`](/core/createstore), with:
 
 - `migrate(migration)` - Returns a new serializer with a migration to the next version. `migration` receives a state of the current version and returns a state of the next one.
-- `version` - The current version, which is the number of migrations.
+- `version` - The current version. The first version is 1, and each migration adds one.
 
 ## How it works
 
-The state is saved with its version. When a snapshot is read, every migration after its version runs in order, so users who skip versions of your app are migrated too. The migrated state is written back to storage, so each snapshot is only migrated once.
+The state is saved with superjson, with its version beside superjson's output:
+
+```json
+{ "json": { "todos": [] }, "meta": { "values": {} }, "version": 2 }
+```
+
+When a snapshot is read, every migration after its version runs in order, so users who skip versions of your app are migrated too. The migrated state is written back to storage, so each snapshot is only migrated once.
 
 Since superjson is used, values that JSON can't represent, like `Date`, `Map`, `Set` and `BigInt`, are preserved.
 
@@ -60,7 +66,7 @@ Each migration receives the state returned by the previous one, and `createStore
 Declare an interface for each version, suffixed with its version number, and annotate each migration's return type with it. Each migration is then checked against the shape of its version instead of only being inferred, and the interfaces document how the state has changed over time. Keep the interfaces and the serializer in their own module, so the store stays the same as versions are added.
 
 <Aside type="caution">
-  The state of version 0 is a claim about the data in storage, which isn't
+  The state of version 1 is a claim about the data in storage, which isn't
   validated. If the snapshots might not match it, declare it as `unknown` and
   check the state in the first migration.
 </Aside>
@@ -78,28 +84,28 @@ export interface Todo {
   createdAt: Date;
 }
 
-export interface TodoStateV0 {
+export interface TodoStateV1 {
   todos: string[];
 }
 
 // Adds a filter
-export interface TodoStateV1 {
+export interface TodoStateV2 {
   todos: string[];
   filter: string;
 }
 
 // Stores todos as objects instead of titles
-export interface TodoStateV2 {
+export interface TodoStateV3 {
   todos: Todo[];
   filter: string;
 }
 
-export type TodoState = TodoStateV2;
+export type TodoState = TodoStateV3;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV0>()
-  .migrate((state): TodoStateV1 => ({ ...state, filter: "all" }))
+export const todoSerializer = createVersionedSerializer<TodoStateV1>()
+  .migrate((state): TodoStateV2 => ({ ...state, filter: "all" }))
   .migrate(
-    (state): TodoStateV2 => ({
+    (state): TodoStateV3 => ({
       ...state,
       todos: state.todos.map((title) => ({ title, createdAt: new Date() })),
     }),
@@ -122,27 +128,28 @@ export const todoStore = createStore({
 });
 ```
 
-When the state changes again, add an interface for the new version, point `TodoState` to it, and add another migration to the end. Don't remove or reorder migrations, since the version is the number of migrations.
+When the state changes again, add an interface for the new version, point `TodoState` to it, and add another migration to the end. Don't remove or reorder migrations, since the version is counted from them.
 
 ### Migrating from another serializer
 
-Snapshots without a version are treated as version 0. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createVersionedSerializer` without losing its state. If the state hasn't changed, use the current state as version 0:
+Snapshots without a version are treated as version 1. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createVersionedSerializer` without losing its state. If the state hasn't changed, use the current state as version 1:
 
 ```ts
-export interface TodoStateV0 {
+export interface TodoStateV1 {
   todos: Todo[];
   filter: string;
 }
 
-export type TodoState = TodoStateV0;
+export type TodoState = TodoStateV1;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV0>();
+export const todoSerializer = createVersionedSerializer<TodoStateV1>();
 ```
 
 <Aside type="caution">
   A snapshot saved by the JSON serializer is detected by not looking like
   superjson output. If your state has a top-level `json` property, it will be
-  mistaken for a superjson snapshot.
+  mistaken for a superjson snapshot, and a top-level `version` property next to
+  it would be read as the version.
 </Aside>
 
 ### Custom types
