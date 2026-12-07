@@ -417,189 +417,67 @@ describe("createStore", () => {
         initialState,
         persist: { key, serializer: numberSerializer },
       });
-      // @ts-expect-error The serializer produces a different state
       createStore({
         initialState,
+        // @ts-expect-error The serializer produces a different state
         persist: { key, serializer: stringSerializer },
+      });
+      createStore({
+        persist: {
+          key,
+          serializer: {
+            stringify: (value) => String(value.count),
+            // An updater receives the state of the store
+            parse: (value) => (state) => {
+              expectTypeOf(state).toEqualTypeOf<{ count: number }>();
+              return { ...state, count: Number(value) };
+            },
+          },
+        },
+        initialState,
+      });
+      createStore({
+        persist: {
+          key,
+          serializer: {
+            stringify: (value) => String(value.count),
+            // @ts-expect-error An updater must return the state
+            parse: () => (state) => ({ ...state, count: "1" }),
+          },
+        },
+        initialState,
       });
 
       // The serializer doesn't affect the inferred state
       expectTypeOf(store.get()).toEqualTypeOf<{ count: number }>();
     });
 
-    describe("write and read", () => {
-      const state = { count: 0, loading: false };
-      const write = ({ count }: typeof state) => ({ count });
-
-      it("should only store the value returned by write", () => {
-        const store = createStore({
-          persist: {
-            key,
-            write,
-          },
-          initialState: state,
-        });
-        store.set({ count: 1, loading: true });
-        expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ count: 1 });
+    it("should apply an updater returned by the serializer", () => {
+      const initialState = { count: 0, loading: true };
+      const countSerializer: Serializer<typeof initialState> = {
+        stringify: ({ count }) => JSON.stringify({ count }),
+        parse: (value) => (state) => ({ ...state, ...JSON.parse(value) }),
+      };
+      localStorage.setItem(key, JSON.stringify({ count: 5 }));
+      const store = createStore({
+        persist: {
+          key,
+          serializer: countSerializer,
+        },
+        initialState,
       });
+      expect(store.get()).toEqual({ count: 5, loading: true });
 
-      it("should merge the stored value into the state by default", () => {
-        localStorage.setItem(key, JSON.stringify({ count: 5 }));
-        const store = createStore({
-          persist: {
-            key,
-            write,
-          },
-          initialState: { count: 0, loading: true },
-        });
-        expect(store.get()).toEqual({ count: 5, loading: true });
-      });
+      // Changes to values that aren't stored don't write to storage
+      const setItem = vi.spyOn(Storage.prototype, "setItem");
+      store.set({ loading: false });
+      expect(setItem).not.toHaveBeenCalled();
 
-      it("should not write when only unstored values change", () => {
-        const setItem = vi.spyOn(Storage.prototype, "setItem");
-        const store = createStore({
-          persist: {
-            key,
-            write,
-          },
-          initialState: state,
-        });
-        store.set({ count: 1 });
-        expect(setItem).toHaveBeenCalledTimes(1);
-        store.set({ loading: true });
-        expect(setItem).toHaveBeenCalledTimes(1);
-      });
-
-      it("should keep unstored values when syncing with storage", () => {
-        const store = createStore({
-          persist: {
-            key,
-            write,
-          },
-          initialState: state,
-        });
-        store.subscribe(listener);
-        store.set({ loading: true });
-        localStorage.setItem(key, JSON.stringify({ count: 3 }));
-        window.dispatchEvent(new Event("focus"));
-        expect(store.get()).toEqual({ count: 3, loading: true });
-      });
-
-      it("should merge the partial state returned by read", () => {
-        const initialState = {
-          count: 1,
-          settings: { theme: "light", draft: "" },
-        };
-        localStorage.setItem(key, JSON.stringify({ theme: "dark" }));
-        const store = createStore({
-          persist: {
-            key,
-            write: (state) => ({ theme: state.settings.theme }),
-            read: (stored, state) => ({
-              settings: { ...state.settings, theme: stored.theme },
-            }),
-          },
-          initialState,
-        });
-        expect(store.get()).toEqual({
-          count: 1,
-          settings: { theme: "dark", draft: "" },
-        });
-        store.set({ settings: { theme: "dark", draft: "hello" } });
-        expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
-          theme: "dark",
-        });
-      });
-
-      it("should store values in any shape", () => {
-        localStorage.setItem(key, JSON.stringify([5, "dark"]));
-        const store = createStore({
-          persist: {
-            key,
-            write: (state) => [state.count, state.theme] as const,
-            read: ([count, theme]) => ({ count, theme }),
-          },
-          initialState: { count: 0, theme: "light", loading: false },
-        });
-        expect(store.get()).toEqual({
-          count: 5,
-          theme: "dark",
-          loading: false,
-        });
-      });
-
-      it("should report errors thrown by read", () => {
-        localStorage.setItem(key, JSON.stringify({ count: 5 }));
-        const error = new Error("read");
-        const onStorageError = vi.fn();
-        const store = createStore({
-          persist: {
-            key,
-            write,
-            read: () => {
-              throw error;
-            },
-            onStorageError,
-          },
-          initialState: state,
-        });
-        expect(store.get()).toEqual(state);
-        expect(onStorageError).toHaveBeenCalledWith(error);
-      });
-
-      it("should check the serializer against the stored value", () => {
-        const countSerializer: Serializer<{ count: number }> = {
-          stringify: (value) => String(value.count),
-          parse: (value) => ({ count: Number(value) }),
-        };
-        createStore({
-          initialState: state,
-          persist: { key, write, serializer: countSerializer },
-        });
-        createStore({
-          initialState: state,
-          persist: { key, write, serializer: JSON },
-        });
-        // @ts-expect-error The serializer doesn't produce the full state
-        createStore({
-          initialState: state,
-          persist: { key, serializer: countSerializer },
-        });
-        // @ts-expect-error Without read, write must return part of the state
-        createStore({
-          initialState: state,
-          persist: { key, write: ({ count }) => ({ total: count }) },
-        });
-        // read returns part of the state
-        createStore({
-          initialState: state,
-          persist: { key, write, read: ({ count }) => ({ count }) },
-        });
-        createStore({
-          initialState: state,
-          // @ts-expect-error read must return values of the state's types
-          persist: { key, write, read: () => ({ count: "1" }) },
-        });
-        // Inline write and read with a typed serializer
-        createStore({
-          initialState: state,
-          persist: {
-            key,
-            write: ({ count }) => ({ count }),
-            read: (stored) => {
-              expectTypeOf(stored).toEqualTypeOf<{ count: number }>();
-              return stored;
-            },
-            serializer: countSerializer,
-          },
-        });
-        const store = createStore({
-          initialState: state,
-          persist: { key, write },
-        });
-
-        expectTypeOf(store.get()).toEqualTypeOf<typeof state>();
-      });
+      // A focus sync keeps the values that aren't stored
+      store.subscribe(listener);
+      localStorage.setItem(key, JSON.stringify({ count: 7 }));
+      window.dispatchEvent(new Event("focus"));
+      expect(store.get()).toEqual({ count: 7, loading: false });
     });
 
     it("should use custom storage", () => {

@@ -85,15 +85,25 @@ export type StorageAPI = {
 export type Serializer<TState = any> = {
   // Method syntax keeps serializers that accept a wider value, like `JSON`, assignable
   stringify(value: TState): string;
-  parse: (value: string) => TState;
+  /**
+   * Converts a stored string back to the state.
+   *
+   * May instead return a function that receives the current state and returns the loaded state,
+   * e.g. to keep values that aren't stored. It is applied like an updater passed to `set`.
+   */
+  parse: (value: string) => TState | ((state: TState) => TState);
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-type PersistBaseOptions = {
+/** Options for persisting the state of a store. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type PersistOptions<TState = any> = {
   /** The unique key used to identify this store in storage. */
   key: string;
   /** The storage to use for persisting the state. Defaults to local storage if available. */
   storage?: StorageAPI;
+  /** The serializer to use for storing the state. Must produce the state of the store. Defaults to JSON. */
+  serializer?: Serializer<NoInfer<TState>>;
   /**
    * When to initially synchronize the store's state with the storage. Defaults to "load".
    *
@@ -104,50 +114,9 @@ type PersistBaseOptions = {
   onStorageError?: (error: unknown) => void;
 };
 
-/** Options for persisting the whole state of a store. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type PersistOptions<TState = any> = PersistBaseOptions & {
-  /** Transforms the state into the value to store. Defaults to the whole state. */
-  write?: undefined;
-  /** Returns the part of the state to update from a stored value when it is loaded. Requires `write`. */
-  read?: undefined;
-  /** The serializer to use for storing the state. Must produce the state of the store. Defaults to JSON. */
-  serializer?: Serializer<NoInfer<TState>>;
-};
-
-/** Options for persisting a value transformed from the state of a store. */
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export type PersistTransformOptions<
-  TState = any,
-  TStored = any,
-> = PersistBaseOptions & {
-  /**
-   * Transforms the state into the value to store, e.g. to leave out values that shouldn't be persisted.
-   * Declare it before `read`, so the stored value's type is inferred for `read`.
-   */
-  write: (state: TState) => TStored;
-  /**
-   * Returns the part of the state to update from a stored value when it is loaded.
-   * It is shallow-merged into the state, like `set`.
-   * Defaults to the stored value itself, which requires `write` to return part of the state.
-   */
-  read?: (stored: TStored, state: TState) => Partial<TState>;
-  /** The serializer to use for storing the value returned by `write`. Defaults to JSON. */
-  serializer?: Serializer<NoInfer<TStored>>;
-};
-/* eslint-enable @typescript-eslint/no-explicit-any */
-
 export type StoreConfig<TState, TActions> = BaseConfig<TState, TActions> & {
   /** Persists the state of the store in storage. Not persisted if omitted or false. */
   persist?: PersistOptions<TState> | false;
-};
-
-export type PersistTransformStoreConfig<TState, TActions, TStored> = BaseConfig<
-  TState,
-  TActions
-> & {
-  /** Persists the state of the store in storage. */
-  persist: PersistTransformOptions<TState, TStored>;
 };
 
 /** @deprecated Use `StateContext` instead. */

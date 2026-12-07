@@ -1,7 +1,6 @@
 import { createStorageAdapter } from "../internal/createStorageAdapter";
 import {
   Listener,
-  PersistTransformStoreConfig,
   StateContext,
   StateModifier,
   Store,
@@ -18,30 +17,9 @@ import { merge } from "./merge";
  *
  * @see {@link https://dharma.fransek.dev/core/createstore/}
  */
-// Separate overloads for `write` let its return type be inferred before `read` and the serializer are checked
-export function createStore<
-  TState,
-  TActions = undefined,
-  // Without `read`, the stored value itself is merged into the state
-  TStored extends Partial<TState> = Partial<TState>,
->(
-  config: PersistTransformStoreConfig<TState, TActions, TStored> & {
-    persist: { read?: undefined };
-  },
-): Store<TState, TActions>;
-export function createStore<TState, TActions = undefined, TStored = unknown>(
-  config: PersistTransformStoreConfig<TState, TActions, TStored> & {
-    persist: { read: (stored: TStored, state: TState) => Partial<TState> };
-  },
-): Store<TState, TActions>;
-export function createStore<TState, TActions = undefined>(
+export const createStore = <TState, TActions = undefined>(
   config: StoreConfig<TState, TActions>,
-): Store<TState, TActions>;
-export function createStore<TState, TActions>(
-  config:
-    | StoreConfig<TState, TActions>
-    | PersistTransformStoreConfig<TState, TActions, unknown>,
-): Store<TState, TActions> {
+): Store<TState, TActions> => {
   const { initialState, onLoad, onAttach, onDetach, onChange } = config;
 
   let state = initialState;
@@ -116,4 +94,4 @@ export function createStore<TState, TActions>(
     reset,
     initialState,
   };
-}
+};

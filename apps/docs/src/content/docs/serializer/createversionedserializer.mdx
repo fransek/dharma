@@ -5,12 +5,13 @@ description: createVersionedSerializer API reference.
 
 import { Aside } from "@astrojs/starlight/components";
 
-Creates a serializer for persisted stores that stores the state with [superjson](https://github.com/flightcontrolhq/superjson) along with a version number, and migrates snapshots saved by older versions of your app when they are read.
+Creates a serializer for persisted stores that stores the state with [superjson](https://github.com/flightcontrolhq/superjson) along with a version number, and migrates snapshots saved by older versions of your app when they are read. An optional transform stores a value that differs from the state, e.g. to leave out values that shouldn't be persisted.
 
 ```ts
-const serializer = createVersionedSerializer<TState>(options?)
+const serializer = createVersionedSerializer<TStoredV1>(options?)
   .migrate(migration)
-  .migrate(migration);
+  .migrate(migration)
+  .transform<TState>({ write, read }); // optional
 ```
 
 ## Installation
@@ -25,14 +26,18 @@ yarn add dharma-serializer
 
 ## Parameters
 
-- `TState` - The state of version 1. Defaults to `unknown`.
+- `TStored` - The stored value of version 1. Without a transform, this is the state of version 1. Defaults to `unknown`.
 - `options.superjson?` - The superjson instance to use, e.g. one with custom types registered. Defaults to the default superjson instance.
 
 ## Returns
 
 A serializer to pass as the `serializer` option of [`createStore`](/core/createstore), with:
 
-- `migrate(migration)` - Returns a new serializer with a migration to the next version. `migration` receives a state of the current version and returns a state of the next one.
+- `migrate(migration)` - Returns a new serializer with a migration to the next version. `migration` receives a stored value of the current version and returns one of the next version.
+- `transform<TState>({ write, read? })` - Returns a serializer for a state that differs from the stored value. See [Transforms](#transforms). Add it after the migrations; no migrations can follow it.
+  - `write(state)` - Returns the value to store, which must be the latest version.
+  - `read?(stored, state)` - Returns the part of the state to update from a stored value of the latest version. It is shallow-merged into the state, like `set`. Defaults to the stored value itself, in which case the stored value must be part of the state.
+- `load(snapshot)` - Reads a snapshot and migrates it to the latest version, e.g. to test migrations. After a transform, `load(snapshot, state)` also applies it to `state` with `read`.
 - `version` - The current version. The first version is 1, and each migration adds one.
 
 ## How it works
@@ -61,11 +66,9 @@ When a snapshot can't be read, the serializer throws. The error is passed to the
 
 ## Type safety
 
-Each migration receives the state returned by the previous one, and `createStore` checks that the state returned by the last migration matches its own state, so forgetting a migration is a type error.
+Each migration receives the value returned by the previous one, and `createStore` checks that the serializer matches its own state, so forgetting a migration is a type error. With a transform, `write` must return the latest version and `read` receives it, so changing what is stored without adding a version is a type error too.
 
 Declare an interface for each version, suffixed with its version number, and annotate each migration's return type with it. Each migration is then checked against the shape of its version instead of only being inferred, and the interfaces document how the state has changed over time. Keep the interfaces and the serializer in their own module, so the store stays the same as versions are added.
-
-If the store uses `write`, the serializer stores the value it returns, so the interfaces describe that value instead of the whole state.
 
 <Aside type="caution">
   The state of version 1 is a claim about the data in storage, which isn't
@@ -132,6 +135,181 @@ export const todoStore = createStore({
 ```
 
 When the state changes again, add an interface for the new version, point `TodoState` to it, and add another migration to the end. Don't remove or reorder migrations, since the version is counted from them.
+
+### Transforms
+
+By default the whole state is stored. To store something else, end the serializer with `transform`, which connects the latest stored version to the state of the store. With a transform, the versions describe the stored value rather than the state, so name them accordingly.
+
+#### Leaving out values
+
+`write` returns the value to store. Without `read`, the stored value is shallow-merged into the state when it is loaded, so values that aren't stored keep their current value:
+
+```ts
+// todoSerializer.ts
+import { createVersionedSerializer } from "dharma-serializer";
+
+export interface TodoState {
+  todos: string[];
+  filter: string;
+  loading: boolean;
+  error?: string;
+}
+
+export interface TodoStoredV1 {
+  todos: string[];
+  filter: string;
+}
+
+export const todoSerializer =
+  createVersionedSerializer<TodoStoredV1>().transform<TodoState>({
+    write: ({ todos, filter }) => ({ todos, filter }),
+  });
+```
+
+Changes to values that aren't stored don't write to storage.
+
+#### Nested values and other shapes
+
+To store part of a nested object, or a value in a different shape, also provide `read`. It receives the stored value and the current state, and returns the part of the state to update:
+
+```ts
+export interface SettingsState {
+  settings: {
+    theme: "light" | "dark";
+    draft: string;
+  };
+}
+
+export type SettingsStoredV1 = "light" | "dark";
+
+export const settingsSerializer =
+  createVersionedSerializer<SettingsStoredV1>().transform<SettingsState>({
+    write: (state) => state.settings.theme,
+    read: (theme, state) => ({ settings: { ...state.settings, theme } }),
+  });
+```
+
+`read` is required when the stored value isn't part of the state.
+
+#### Versions and transforms together
+
+Migrations follow the stored value, and the transform connects its latest version to the state. A change to the state that doesn't change what is stored, like normalizing a list, only changes `write` and `read`. A change to what is stored needs a new version.
+
+In this example, the app's state and stored value changed over several releases:
+
+1. Todos were stored as titles.
+2. Todos became objects, and a filter was added.
+3. The state was normalized, and `loading` and `error` were added. Nothing stored changed, so there is no new version.
+4. Todos got a due date, and the theme, but not the draft, of new settings was stored.
+5. The filter moved into a `view` with a sort order.
+
+```ts
+// todoStored.ts
+// Each version is a self-contained snapshot. Don't reuse types that may change, like `Todo`.
+
+export interface TodoStoredV1 {
+  todos: string[];
+}
+
+export interface TodoStoredV2 {
+  todos: { id: string; title: string; done: boolean }[];
+  filter: "all" | "active" | "done";
+}
+
+export interface TodoStoredV3 {
+  todos: { id: string; title: string; done: boolean; dueDate?: Date }[];
+  filter: "all" | "active" | "done";
+  theme: "light" | "dark";
+}
+
+export interface TodoStoredV4 {
+  todos: { id: string; title: string; done: boolean; dueDate?: Date }[];
+  view: { filter: "all" | "active" | "done"; sort: "created" | "due" };
+  theme: "light" | "dark";
+}
+```
+
+```ts
+// todoState.ts
+export interface Todo {
+  id: string;
+  title: string;
+  done: boolean;
+  dueDate?: Date;
+}
+
+export interface TodoState {
+  todos: { byId: Record<string, Todo>; order: string[] };
+  view: { filter: "all" | "active" | "done"; sort: "created" | "due" };
+  settings: { theme: "light" | "dark"; draft: string };
+  loading: boolean;
+  error?: string;
+}
+```
+
+```ts
+// todoSerializer.ts
+import { createVersionedSerializer } from "dharma-serializer";
+import { TodoState } from "./todoState";
+import {
+  TodoStoredV1,
+  TodoStoredV2,
+  TodoStoredV3,
+  TodoStoredV4,
+} from "./todoStored";
+
+export const todoSerializer = createVersionedSerializer<TodoStoredV1>()
+  .migrate(
+    (v1): TodoStoredV2 => ({
+      todos: v1.todos.map((title) => ({
+        id: crypto.randomUUID(),
+        title,
+        done: false,
+      })),
+      filter: "all",
+    }),
+  )
+  .migrate((v2): TodoStoredV3 => ({ ...v2, theme: "light" }))
+  .migrate(
+    ({ filter, ...v3 }): TodoStoredV4 => ({
+      ...v3,
+      view: { filter, sort: "created" },
+    }),
+  )
+  .transform<TodoState>({
+    write: (state) => ({
+      todos: state.todos.order.map((id) => state.todos.byId[id]),
+      view: state.view,
+      theme: state.settings.theme,
+    }),
+    read: (stored, state) => ({
+      todos: {
+        byId: Object.fromEntries(stored.todos.map((todo) => [todo.id, todo])),
+        order: stored.todos.map((todo) => todo.id),
+      },
+      view: stored.view,
+      settings: { ...state.settings, theme: stored.theme },
+    }),
+  });
+```
+
+A snapshot from any release is migrated to `TodoStoredV4` and then read into the state, and the due dates come back as `Date`s. To store something new, add `TodoStoredV5` and a migration, and `write` and `read` are checked against it.
+
+### Testing migrations
+
+`load` reads a snapshot and migrates it, so migrations can be tested without a store:
+
+```ts
+import { expect, it } from "vitest";
+import { todoSerializer } from "./todoSerializer";
+import { initialState } from "./todoStore";
+
+it("migrates todos stored as titles", () => {
+  const snapshot = JSON.stringify({ todos: ["Buy milk"] });
+  const state = todoSerializer.load(snapshot, initialState);
+  expect(state.todos.order).toHaveLength(1);
+});
+```
 
 ### Migrating from another serializer
 

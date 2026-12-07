@@ -2,7 +2,7 @@
 "dharma-core": minor
 ---
 
-**Breaking:** the persistence options are now grouped in the `persist` option. Instead of `persist: true` with `key`, `storage`, `serializer`, `write`, `read`, `syncWithStorageOn` and `onStorageError` at the top level of the config, pass them in an object:
+**Breaking:** the persistence options are now grouped in the `persist` option. Instead of `persist: true` with `key`, `storage`, `serializer`, `syncWithStorageOn` and `onStorageError` at the top level of the config, pass them in an object:
 
 ```ts
 // Before
@@ -23,4 +23,4 @@ createStore({
 });
 ```
 
-`persist: false` and leaving `persist` out still disable persistence. The options are typed as `PersistOptions` (and `PersistTransformOptions` with `write`). The `PersistConfig` and `NoPersistConfig` types are removed.
+`persist: false` and leaving `persist` out still disable persistence. The options are typed as `PersistOptions`. The `PersistConfig` and `NoPersistConfig` types are removed.

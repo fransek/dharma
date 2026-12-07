@@ -76,11 +76,8 @@ onChange: async ({ get, set }) => {
     The state is synchronized with the storage when the window gains focus, and when another tab changes local or session storage.
   - `syncWithStorageOn?` - When to initially synchronize the store's state with the storage. Defaults to "load".
     Set to "attach" when using SSR to avoid hydration errors. See [Persisting state with SSR](#persisting-state-with-ssr).
-  - `write?` - Transforms the state into the value to store, e.g. to leave out values that shouldn't be persisted. Defaults to the whole state.
-    Changes to values that `write` leaves out don't write to storage. See [Persisting part of the state](#persisting-part-of-the-state).
-  - `read?` - Returns the part of the state to update from a stored value when it is loaded. The result is shallow-merged into the state, like `set`. Requires `write`, and must be declared after it.
-    Defaults to a shallow merge of the stored value into the state, in which case `write` must return part of the state.
-  - `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the value returned by `write`, or the state if there is no `write`.
+  - `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the state of the store.
+    Its `parse` may instead return a function that receives the current state and returns the loaded state, which is applied like an updater passed to `set`.
   - `onStorageError?` - Invoked with the error when the storage or the serializer throws, or with a `StorageUnavailableError` when no storage is available.
     The failed read or write is skipped and the state is left unchanged.
     Storage errors are not logged, so use this to surface them. A missing storage provider is also reported during SSR, where it can be safely ignored.
@@ -150,65 +147,38 @@ const store = createStore({
 
 ### Persisting part of the state
 
-Use `write` to leave values like loading and error states out of storage. Only the value it returns is stored, and when it is loaded, it is merged into the state:
+To leave out values that shouldn't be persisted, like loading and error states, or to store a value in a different shape, use a serializer with a transform from [`dharma-serializer`](/serializer/createversionedserializer#transforms):
 
 ```ts
 import { createStore } from "dharma-core";
-import { Todo } from "./types";
+import { createVersionedSerializer } from "dharma-serializer";
 
 interface TodoState {
-  todos: Todo[];
-  filter: string;
+  todos: string[];
   loading: boolean;
-  error: string | null;
 }
 
-const initialState: TodoState = {
-  todos: [],
-  filter: "all",
-  loading: false,
-  error: null,
-};
+interface TodoStoredV1 {
+  todos: string[];
+}
+
+const todoSerializer =
+  createVersionedSerializer<TodoStoredV1>().transform<TodoState>({
+    write: ({ todos }) => ({ todos }),
+  });
+
+const initialState: TodoState = { todos: [], loading: false };
 
 const store = createStore({
   initialState,
   persist: {
     key: "todos",
-    write: ({ todos, filter }) => ({ todos, filter }),
+    serializer: todoSerializer,
   },
 });
 ```
 
-Changes to values that aren't stored don't write to storage.
-
-The default merge is shallow, so to store part of a nested object, or to store a value in a different shape, also provide `read`. It receives the stored value and the current state, and returns the part of the state to update, which is shallow-merged into the state like `set`. Declare it after `write`, so the stored value's type is inferred from what `write` returns:
-
-```ts
-import { createStore } from "dharma-core";
-
-interface SettingsState {
-  settings: {
-    theme: "light" | "dark";
-    draft: string;
-  };
-}
-
-const initialState: SettingsState = {
-  settings: { theme: "light", draft: "" },
-};
-
-const store = createStore({
-  initialState,
-  persist: {
-    key: "settings",
-    // Only the theme is stored
-    write: (state) => ({ theme: state.settings.theme }),
-    read: (stored, state) => ({
-      settings: { ...state.settings, theme: stored.theme },
-    }),
-  },
-});
-```
+Values that aren't stored keep their current value when a snapshot is loaded, and changes to them don't write to storage.
 
 ### Persisting state with SSR
 
