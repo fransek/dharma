@@ -1,10 +1,8 @@
-import { merge } from "../lib/merge";
 import { StorageUnavailableError } from "../lib/StorageUnavailableError";
 import {
   PersistTransformStoreConfig,
   Serializer,
   SetState,
-  StateModifier,
   StorageAPI,
   StoreConfig,
 } from "../types/types";
@@ -44,10 +42,9 @@ export const createStorageAdapter = <TState, TActions>(
   const serializer: Serializer<unknown> = config.serializer ?? JSON;
   const write: (state: TState) => unknown =
     config.write ?? ((state: TState) => state);
-  // By default, the stored value is merged into the state
-  const read: (stored: unknown, state: TState) => TState =
-    config.read ??
-    ((stored, state) => merge(state, stored as StateModifier<TState>));
+  // The result is shallow-merged into the state by `set`
+  const read: (stored: unknown, state: TState) => Partial<TState> =
+    config.read ?? ((stored) => stored as Partial<TState>);
 
   if (!storage) {
     onStorageError?.(new StorageUnavailableError(key));
@@ -55,7 +52,7 @@ export const createStorageAdapter = <TState, TActions>(
   }
 
   const syncWithSnapshot = async () => {
-    let nextState: TState;
+    let nextState: Partial<TState>;
 
     try {
       const prevState = get();

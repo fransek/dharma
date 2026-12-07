@@ -78,7 +78,7 @@ onChange: async ({ get, set }) => {
   Set to "attach" when using SSR to avoid hydration errors. See [Persisting state with SSR](#persisting-state-with-ssr).
 - `write?` - Transforms the state into the value to store, e.g. to leave out values that shouldn't be persisted. Defaults to the whole state.
   Changes to values that `write` leaves out don't write to storage. See [Persisting part of the state](#persisting-part-of-the-state).
-- `read?` - Applies a stored value to the state when it is loaded, and returns the new state. Requires `write`, and must be declared after it.
+- `read?` - Returns the part of the state to update from a stored value when it is loaded. The result is shallow-merged into the state, like `set`. Requires `write`, and must be declared after it.
   Defaults to a shallow merge of the stored value into the state, in which case `write` must return part of the state.
 - `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the value returned by `write`, or the state if there is no `write`.
 - `onStorageError?` - Invoked with the error when the storage or the serializer throws, or with a `StorageUnavailableError` when no storage is available.
@@ -179,7 +179,7 @@ const store = createStore({
 
 Changes to values that aren't stored don't write to storage.
 
-The default merge is shallow, so to store part of a nested object, or to store a value in a different shape, also provide `read`. It receives the stored value and the current state, and returns the new state. Declare it after `write`, so the stored value's type is inferred from what `write` returns:
+The default merge is shallow, so to store part of a nested object, or to store a value in a different shape, also provide `read`. It receives the stored value and the current state, and returns the part of the state to update, which is shallow-merged into the state like `set`. Declare it after `write`, so the stored value's type is inferred from what `write` returns:
 
 ```ts
 import { createStore } from "dharma-core";
@@ -202,7 +202,6 @@ const store = createStore({
   // Only the theme is stored
   write: (state) => ({ theme: state.settings.theme }),
   read: (stored, state) => ({
-    ...state,
     settings: { ...state.settings, theme: stored.theme },
   }),
 });

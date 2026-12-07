@@ -22,7 +22,7 @@ import { merge } from "./merge";
 export function createStore<
   TState,
   TActions = undefined,
-  // The default `read` merges the stored value into the state
+  // Without `read`, the stored value itself is merged into the state
   TStored extends Partial<TState> = Partial<TState>,
 >(
   config: PersistTransformStoreConfig<TState, TActions, TStored> & {
@@ -31,7 +31,7 @@ export function createStore<
 ): Store<TState, TActions>;
 export function createStore<TState, TActions = undefined, TStored = unknown>(
   config: PersistTransformStoreConfig<TState, TActions, TStored> & {
-    read: (stored: TStored, state: TState) => TState;
+    read: (stored: TStored, state: TState) => Partial<TState>;
   },
 ): Store<TState, TActions>;
 export function createStore<TState, TActions = undefined>(

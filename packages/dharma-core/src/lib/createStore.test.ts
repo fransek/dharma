@@ -464,8 +464,11 @@ describe("createStore", () => {
         expect(store.get()).toEqual({ count: 3, loading: true });
       });
 
-      it("should apply the stored value with read", () => {
-        const initialState = { settings: { theme: "light", draft: "" } };
+      it("should merge the partial state returned by read", () => {
+        const initialState = {
+          count: 1,
+          settings: { theme: "light", draft: "" },
+        };
         localStorage.setItem(key, JSON.stringify({ theme: "dark" }));
         const store = createStore({
           persist: true,
@@ -473,11 +476,13 @@ describe("createStore", () => {
           initialState,
           write: (state) => ({ theme: state.settings.theme }),
           read: (stored, state) => ({
-            ...state,
             settings: { ...state.settings, theme: stored.theme },
           }),
         });
-        expect(store.get()).toEqual({ settings: { theme: "dark", draft: "" } });
+        expect(store.get()).toEqual({
+          count: 1,
+          settings: { theme: "dark", draft: "" },
+        });
         store.set({ settings: { theme: "dark", draft: "hello" } });
         expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
           theme: "dark",
@@ -491,7 +496,7 @@ describe("createStore", () => {
           key,
           initialState: { count: 0, theme: "light", loading: false },
           write: (state) => [state.count, state.theme] as const,
-          read: ([count, theme], state) => ({ ...state, count, theme }),
+          read: ([count, theme]) => ({ count, theme }),
         });
         expect(store.get()).toEqual({
           count: 5,
@@ -531,15 +536,17 @@ describe("createStore", () => {
         createStore({ ...config, serializer: countSerializer });
         // @ts-expect-error Without read, write must return part of the state
         createStore({ ...config, write: ({ count }) => ({ total: count }) });
-        // @ts-expect-error read must return the full state
+        // read returns part of the state
         createStore({ ...config, write, read: ({ count }) => ({ count }) });
+        // @ts-expect-error read must return values of the state's types
+        createStore({ ...config, write, read: () => ({ count: "1" }) });
         // Inline write and read with a typed serializer
         createStore({
           ...config,
           write: ({ count }) => ({ count }),
-          read: (stored, state) => {
+          read: (stored) => {
             expectTypeOf(stored).toEqualTypeOf<{ count: number }>();
-            return { ...state, ...stored };
+            return stored;
           },
           serializer: countSerializer,
         });

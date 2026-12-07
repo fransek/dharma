@@ -115,7 +115,7 @@ type PersistBaseConfig = {
 export type PersistConfig<TState = any> = PersistBaseConfig & {
   /** Transforms the state into the value to store. Defaults to the whole state. */
   write?: undefined;
-  /** Applies a stored value to the state when it is loaded. Requires `write`. */
+  /** Returns the part of the state to update from a stored value when it is loaded. Requires `write`. */
   read?: undefined;
   /** The serializer to use for storing the state. Must produce the state of the store. Defaults to JSON. */
   serializer?: Serializer<NoInfer<TState>>;
@@ -132,10 +132,11 @@ export type PersistTransformConfig<
    */
   write: (state: TState) => TStored;
   /**
-   * Applies a stored value to the state when it is loaded, and returns the new state.
-   * Defaults to a shallow merge of the stored value into the state, which requires `write` to return part of the state.
+   * Returns the part of the state to update from a stored value when it is loaded.
+   * It is shallow-merged into the state, like `set`.
+   * Defaults to the stored value itself, which requires `write` to return part of the state.
    */
-  read?: (stored: TStored, state: TState) => TState;
+  read?: (stored: TStored, state: TState) => Partial<TState>;
   /** The serializer to use for storing the value returned by `write`. Defaults to JSON. */
   serializer?: Serializer<NoInfer<TStored>>;
 };
