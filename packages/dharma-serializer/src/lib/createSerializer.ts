@@ -2,7 +2,7 @@ import type { Serializer } from "dharma-core";
 import defaultSuperjson, { type SuperJSONResult } from "superjson";
 import { SnapshotVersionError } from "./SnapshotVersionError";
 
-export type VersionedSerializerOptions = {
+export type SerializerOptions = {
   /** The superjson instance to use, e.g. one with custom types registered. Defaults to the default superjson instance. */
   superjson?: Pick<typeof defaultSuperjson, "serialize" | "deserialize">;
 };
@@ -87,7 +87,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const create = <TStored>(
   migrations: readonly Migration[],
-  superjson: NonNullable<VersionedSerializerOptions["superjson"]>,
+  superjson: NonNullable<SerializerOptions["superjson"]>,
 ): VersionedSerializer<TStored> => {
   const currentVersion = migrations.length + 1;
 
@@ -182,12 +182,12 @@ const create = <TStored>(
  *   filter: string;
  * }
  *
- * const todoSerializer = createVersionedSerializer<TodoStateV1>().migrate(
+ * const todoSerializer = createSerializer<TodoStateV1>().migrate(
  *   (state): TodoStateV2 => ({ ...state, filter: "all" }),
  * );
  * ```
  */
-export const createVersionedSerializer = <TStored = unknown>({
+export const createSerializer = <TStored = unknown>({
   superjson = defaultSuperjson,
-}: VersionedSerializerOptions = {}): VersionedSerializer<TStored> =>
+}: SerializerOptions = {}): VersionedSerializer<TStored> =>
   create<TStored>([], superjson);

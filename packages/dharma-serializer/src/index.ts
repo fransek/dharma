@@ -1,2 +1,2 @@
-export * from "./lib/createVersionedSerializer";
+export * from "./lib/createSerializer";
 export * from "./lib/SnapshotVersionError";

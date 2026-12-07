@@ -22,7 +22,7 @@ yarn add dharma-core dharma-serializer
 
 ```ts
 // todoSerializer.ts
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 
 // Saved before versioning was added
 export interface TodoStateV1 {
@@ -36,7 +36,7 @@ export interface TodoStateV2 {
 
 export type TodoState = TodoStateV2;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV1>().migrate(
+export const todoSerializer = createSerializer<TodoStateV1>().migrate(
   (state): TodoStateV2 => ({ todos: state.items, filter: "all" }),
 );
 ```
@@ -66,7 +66,7 @@ When the state changes again, add an interface for the new version and another `
 To store something other than the whole state, end the serializer with `.transform()`. `write` returns the value to store, which must be the latest version, and the stored value is shallow-merged into the state when it's loaded:
 
 ```ts
-export const todoSerializer = createVersionedSerializer<TodoStoredV1>()
+export const todoSerializer = createSerializer<TodoStoredV1>()
   .migrate((state): TodoStoredV2 => ({ todos: state.items, filter: "all" }))
   .transform<TodoState>({
     write: ({ todos, filter }) => ({ todos, filter }), // leaves out loading
@@ -77,4 +77,4 @@ Add `read: (stored, state) => ({ ... })` to store part of a nested object or a v
 
 ## Documentation
 
-For full documentation, visit [dharma.fransek.dev](https://dharma.fransek.dev/serializer/createversionedserializer).
+For full documentation, visit [dharma.fransek.dev](https://dharma.fransek.dev/serializer/createserializer).
