@@ -26,12 +26,12 @@ export function createStore<
   TStored extends Partial<TState> = Partial<TState>,
 >(
   config: PersistTransformStoreConfig<TState, TActions, TStored> & {
-    read?: undefined;
+    persist: { read?: undefined };
   },
 ): Store<TState, TActions>;
 export function createStore<TState, TActions = undefined, TStored = unknown>(
   config: PersistTransformStoreConfig<TState, TActions, TStored> & {
-    read: (stored: TStored, state: TState) => Partial<TState>;
+    persist: { read: (stored: TStored, state: TState) => Partial<TState> };
   },
 ): Store<TState, TActions>;
 export function createStore<TState, TActions = undefined>(
@@ -75,7 +75,7 @@ export function createStore<TState, TActions>(
 
   const actions = config.actions?.(ctx) as TActions;
 
-  const storageAdapter = createStorageAdapter(config, get, set);
+  const storageAdapter = createStorageAdapter(config.persist, get, set);
 
   const subscribe = (listener: Listener<TState>) => {
     if (listeners.size === 0) {

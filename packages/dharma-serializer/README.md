@@ -51,10 +51,11 @@ import { TodoState, todoSerializer } from "./todoSerializer";
 const initialState: TodoState = { todos: [], filter: "all" };
 
 export const todoStore = createStore({
-  persist: true,
-  key: "todos",
   initialState,
-  serializer: todoSerializer,
+  persist: {
+    key: "todos",
+    serializer: todoSerializer,
+  },
 });
 ```
 

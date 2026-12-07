@@ -178,33 +178,36 @@ describe("createVersionedSerializer", () => {
 
     const createTodoStore = (onStorageError = vi.fn()) =>
       createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          serializer,
+          onStorageError,
+        },
         initialState,
-        serializer,
-        onStorageError,
       });
 
     it("should check the serializer against the state type", () => {
       // @ts-expect-error The serializer is missing the filter
       createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          serializer: serializer.migrate(({ todos }) => ({ todos })),
+        },
         initialState,
-        serializer: serializer.migrate(({ todos }) => ({ todos })),
       });
       // superjson is still accepted as an untyped serializer
-      createStore({ persist: true, key, initialState, serializer: SuperJSON });
+      createStore({ initialState, persist: { key, serializer: SuperJSON } });
     });
 
     it("should only store the value returned by write", () => {
       localStorage.setItem(key, JSON.stringify({ items: ["a"] }));
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          write: ({ todos, filter }) => ({ todos, filter }),
+          serializer,
+        },
         initialState: { ...initialState, loading: true },
-        write: ({ todos, filter }) => ({ todos, filter }),
-        serializer,
       });
       expect(store.get()).toEqual({
         todos: ["a"],

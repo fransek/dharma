@@ -1,6 +1,6 @@
 import { StorageUnavailableError } from "../lib/StorageUnavailableError";
 import {
-  PersistTransformStoreConfig,
+  PersistTransformOptions,
   Serializer,
   SetState,
   StorageAPI,
@@ -20,13 +20,13 @@ const getDefaultStorage = (): StorageAPI | undefined => {
 };
 
 export const createStorageAdapter = <TState, TActions>(
-  config:
-    | StoreConfig<TState, TActions>
-    | PersistTransformStoreConfig<TState, TActions, unknown>,
+  options:
+    | StoreConfig<TState, TActions>["persist"]
+    | PersistTransformOptions<TState, unknown>,
   get: () => TState,
   set: SetState<TState>,
 ) => {
-  if (!config.persist) {
+  if (!options) {
     return null;
   }
 
@@ -36,15 +36,15 @@ export const createStorageAdapter = <TState, TActions>(
     IS_BROWSER && typeof window.addEventListener === "function";
 
   const storage =
-    config.storage ?? (IS_BROWSER ? getDefaultStorage() : undefined);
+    options.storage ?? (IS_BROWSER ? getDefaultStorage() : undefined);
 
-  const { key, syncWithStorageOn = "load", onStorageError } = config;
-  const serializer: Serializer<unknown> = config.serializer ?? JSON;
+  const { key, syncWithStorageOn = "load", onStorageError } = options;
+  const serializer: Serializer<unknown> = options.serializer ?? JSON;
   const write: (state: TState) => unknown =
-    config.write ?? ((state: TState) => state);
+    options.write ?? ((state: TState) => state);
   // The result is shallow-merged into the state by `set`
   const read: (stored: unknown, state: TState) => Partial<TState> =
-    config.read ?? ((stored) => stored as Partial<TState>);
+    options.read ?? ((stored) => stored as Partial<TState>);
 
   if (!storage) {
     onStorageError?.(new StorageUnavailableError(key));

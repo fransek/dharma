@@ -89,15 +89,8 @@ export type Serializer<TState = any> = {
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-export type NoPersistConfig = {
-  /** Whether to persist the state of the store. */
-  persist?: false;
-};
-
-type PersistBaseConfig = {
-  /** Whether to persist the state of the store. */
-  persist: true;
-  /** The unique key used to identify this store in storage. Required if `persist` is true. */
+type PersistBaseOptions = {
+  /** The unique key used to identify this store in storage. */
   key: string;
   /** The storage to use for persisting the state. Defaults to local storage if available. */
   storage?: StorageAPI;
@@ -111,8 +104,9 @@ type PersistBaseConfig = {
   onStorageError?: (error: unknown) => void;
 };
 
+/** Options for persisting the whole state of a store. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type PersistConfig<TState = any> = PersistBaseConfig & {
+export type PersistOptions<TState = any> = PersistBaseOptions & {
   /** Transforms the state into the value to store. Defaults to the whole state. */
   write?: undefined;
   /** Returns the part of the state to update from a stored value when it is loaded. Requires `write`. */
@@ -121,11 +115,12 @@ export type PersistConfig<TState = any> = PersistBaseConfig & {
   serializer?: Serializer<NoInfer<TState>>;
 };
 
+/** Options for persisting a value transformed from the state of a store. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export type PersistTransformConfig<
+export type PersistTransformOptions<
   TState = any,
   TStored = any,
-> = PersistBaseConfig & {
+> = PersistBaseOptions & {
   /**
    * Transforms the state into the value to store, e.g. to leave out values that shouldn't be persisted.
    * Declare it before `read`, so the stored value's type is inferred for `read`.
@@ -142,14 +137,18 @@ export type PersistTransformConfig<
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-export type StoreConfig<TState, TActions> = BaseConfig<TState, TActions> &
-  (PersistConfig<TState> | NoPersistConfig);
+export type StoreConfig<TState, TActions> = BaseConfig<TState, TActions> & {
+  /** Persists the state of the store in storage. Not persisted if omitted or false. */
+  persist?: PersistOptions<TState> | false;
+};
 
 export type PersistTransformStoreConfig<TState, TActions, TStored> = BaseConfig<
   TState,
   TActions
-> &
-  PersistTransformConfig<TState, TStored>;
+> & {
+  /** Persists the state of the store in storage. */
+  persist: PersistTransformOptions<TState, TStored>;
+};
 
 /** @deprecated Use `StateContext` instead. */
 export type StoreEventContext<TState> = StateContext<TState>;

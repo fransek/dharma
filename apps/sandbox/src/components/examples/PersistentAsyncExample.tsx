@@ -5,15 +5,16 @@ import { ExternalLink } from "lucide-react";
 import { Button } from "../ui/button";
 
 const store = createStore({
-  key: "async-storage",
-  persist: true,
   initialState: { count: 0 },
-  storage: AsyncStorage,
-  syncWithStorageOn: "attach",
   actions: ({ set }) => ({
     increment: () => set((state) => ({ count: state.count + 1 })),
     decrement: () => set((state) => ({ count: state.count - 1 })),
   }),
+  persist: {
+    key: "async-storage",
+    storage: AsyncStorage,
+    syncWithStorageOn: "attach",
+  },
 });
 
 const { increment, decrement } = store.actions;

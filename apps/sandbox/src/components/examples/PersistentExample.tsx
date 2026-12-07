@@ -5,17 +5,18 @@ import { Button } from "../ui/button";
 
 // Create the store
 const store = createStore({
-  // Provide a unique key to identify the store in storage
-  key: "count",
-  persist: true,
   initialState: { count: 0 },
-  syncWithStorageOn: "attach",
   actions: ({ set }) => ({
     increment: () => set((state) => ({ count: state.count + 1 })),
     decrement: () => set((state) => ({ count: state.count - 1 })),
   }),
-  // storage: sessionStorage,
-  // serializer: superjson,
+  persist: {
+    // Provide a unique key to identify the store in storage
+    key: "count",
+    syncWithStorageOn: "attach",
+    // storage: sessionStorage,
+    // serializer: superjson,
+  },
 });
 
 const { increment, decrement } = store.actions;
