@@ -1,6 +1,6 @@
 ---
-title: createVersionedSerializer
-description: createVersionedSerializer API reference.
+title: createSerializer
+description: createSerializer API reference.
 ---
 
 import { Aside } from "@astrojs/starlight/components";
@@ -8,7 +8,7 @@ import { Aside } from "@astrojs/starlight/components";
 Creates a serializer for persisted stores that stores the state with [superjson](https://github.com/flightcontrolhq/superjson) along with a version number, and migrates snapshots saved by older versions of your app when they are read. An optional transform stores a value that differs from the state, e.g. to leave out values that shouldn't be persisted.
 
 ```ts
-const serializer = createVersionedSerializer<TStoredV1>(options?)
+const serializer = createSerializer<TStoredV1>(options?)
   .migrate(migration)
   .migrate(migration)
   .transform<TState>({ write, read }); // optional
@@ -82,7 +82,7 @@ Declare an interface for each version, suffixed with its version number, and ann
 
 ```ts
 // todoSerializer.ts
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 
 export interface Todo {
   title: string;
@@ -107,7 +107,7 @@ export interface TodoStateV3 {
 
 export type TodoState = TodoStateV3;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV1>()
+export const todoSerializer = createSerializer<TodoStateV1>()
   .migrate((state): TodoStateV2 => ({ ...state, filter: "all" }))
   .migrate(
     (state): TodoStateV3 => ({
@@ -145,7 +145,7 @@ By default the whole state is stored. To store something else, end the serialize
 
 ```ts
 // todoSerializer.ts
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 
 export interface TodoState {
   todos: string[];
@@ -160,7 +160,7 @@ export interface TodoStoredV1 {
 }
 
 export const todoSerializer =
-  createVersionedSerializer<TodoStoredV1>().transform<TodoState>({
+  createSerializer<TodoStoredV1>().transform<TodoState>({
     write: ({ todos, filter }) => ({ todos, filter }),
   });
 ```
@@ -182,7 +182,7 @@ export interface SettingsState {
 export type SettingsStoredV1 = "light" | "dark";
 
 export const settingsSerializer =
-  createVersionedSerializer<SettingsStoredV1>().transform<SettingsState>({
+  createSerializer<SettingsStoredV1>().transform<SettingsState>({
     write: (state) => state.settings.theme,
     read: (theme, state) => ({ settings: { ...state.settings, theme } }),
   });
@@ -248,7 +248,7 @@ export interface TodoState {
 
 ```ts
 // todoSerializer.ts
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 import { TodoState } from "./todoState";
 import {
   TodoStoredV1,
@@ -257,7 +257,7 @@ import {
   TodoStoredV4,
 } from "./todoStored";
 
-export const todoSerializer = createVersionedSerializer<TodoStoredV1>()
+export const todoSerializer = createSerializer<TodoStoredV1>()
   .migrate(
     (v1): TodoStoredV2 => ({
       todos: v1.todos.map((title) => ({
@@ -312,7 +312,7 @@ it("migrates todos stored as titles", () => {
 
 ### Migrating from another serializer
 
-Snapshots without a version are treated as version 1. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createVersionedSerializer` without losing its state. If the state hasn't changed, use the current state as version 1:
+Snapshots without a version are treated as version 1. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createSerializer` without losing its state. If the state hasn't changed, use the current state as version 1:
 
 ```ts
 export interface TodoStateV1 {
@@ -322,7 +322,7 @@ export interface TodoStateV1 {
 
 export type TodoState = TodoStateV1;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV1>();
+export const todoSerializer = createSerializer<TodoStateV1>();
 ```
 
 <Aside type="caution">
@@ -338,13 +338,13 @@ Pass your own superjson instance to use custom types:
 
 ```ts
 import { SuperJSON } from "superjson";
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 import { Point } from "./point";
 
 const superjson = new SuperJSON();
 superjson.registerClass(Point);
 
-const serializer = createVersionedSerializer<{ point: Point }>({ superjson });
+const serializer = createSerializer<{ point: Point }>({ superjson });
 ```
 
 ### Handling version errors

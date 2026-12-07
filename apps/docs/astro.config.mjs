@@ -54,7 +54,7 @@ export default defineConfig({
         },
         {
           label: "Serializer",
-          items: ["serializer/createversionedserializer"],
+          items: ["serializer/createserializer"],
         },
         {
           label: "Changelogs",

@@ -86,8 +86,8 @@ onChange: async ({ get, set }) => {
   When persisting state it must be serializable. The default serializer is JSON
   which has some limitations. If you need more versatility
   [superjson](https://github.com/flightcontrolhq/superjson) is recommended, or
-  [`dharma-serializer`](/serializer/createversionedserializer), which builds on
-  superjson and adds versioning and migrations.
+  [`dharma-serializer`](/serializer/createserializer), which builds on superjson
+  and adds versioning and migrations.
 </Aside>
 
 ## Usage
@@ -146,11 +146,11 @@ const store = createStore({
 
 ### Persisting part of the state
 
-To leave out values that shouldn't be persisted, like loading and error states, or to store a value in a different shape, use a serializer with a transform from [`dharma-serializer`](/serializer/createversionedserializer#transforms):
+To leave out values that shouldn't be persisted, like loading and error states, or to store a value in a different shape, use a serializer with a transform from [`dharma-serializer`](/serializer/createserializer#transforms):
 
 ```ts
 import { createStore } from "dharma-core";
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 
 interface TodoState {
   todos: string[];
@@ -161,10 +161,9 @@ interface TodoStoredV1 {
   todos: string[];
 }
 
-const todoSerializer =
-  createVersionedSerializer<TodoStoredV1>().transform<TodoState>({
-    write: ({ todos }) => ({ todos }),
-  });
+const todoSerializer = createSerializer<TodoStoredV1>().transform<TodoState>({
+  write: ({ todos }) => ({ todos }),
+});
 
 const initialState: TodoState = { todos: [], loading: false };
 
@@ -227,11 +226,11 @@ const store = createStore({
 
 ### Migrating persisted state
 
-When the shape of a persisted state changes, snapshots saved by an earlier version of your app no longer match it. [`createVersionedSerializer`](/serializer/createversionedserializer) from `dharma-serializer` stores a version number with the state and migrates older snapshots when they are read:
+When the shape of a persisted state changes, snapshots saved by an earlier version of your app no longer match it. [`createSerializer`](/serializer/createserializer) from `dharma-serializer` stores a version number with the state and migrates older snapshots when they are read:
 
 ```ts
 // todoSerializer.ts
-import { createVersionedSerializer } from "dharma-serializer";
+import { createSerializer } from "dharma-serializer";
 
 // Saved before versioning was added
 export interface TodoStateV1 {
@@ -245,7 +244,7 @@ export interface TodoStateV2 {
 
 export type TodoState = TodoStateV2;
 
-export const todoSerializer = createVersionedSerializer<TodoStateV1>().migrate(
+export const todoSerializer = createSerializer<TodoStateV1>().migrate(
   (state): TodoStateV2 => ({ todos: state.items, filter: "all" }),
 );
 ```
