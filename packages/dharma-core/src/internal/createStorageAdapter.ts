@@ -1,11 +1,5 @@
 import { StorageUnavailableError } from "../lib/StorageUnavailableError";
-import {
-  PersistTransformStoreConfig,
-  Serializer,
-  SetState,
-  StorageAPI,
-  StoreConfig,
-} from "../types/types";
+import { SetState, StorageAPI, StoreConfig } from "../types/types";
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | null)?.then === "function";
@@ -20,9 +14,7 @@ const getDefaultStorage = (): StorageAPI | undefined => {
 };
 
 export const createStorageAdapter = <TState, TActions>(
-  config:
-    | StoreConfig<TState, TActions>
-    | PersistTransformStoreConfig<TState, TActions, unknown>,
+  config: StoreConfig<TState, TActions>,
   get: () => TState,
   set: SetState<TState>,
 ) => {
@@ -38,13 +30,12 @@ export const createStorageAdapter = <TState, TActions>(
   const storage =
     config.storage ?? (IS_BROWSER ? getDefaultStorage() : undefined);
 
-  const { key, syncWithStorageOn = "load", onStorageError } = config;
-  const serializer: Serializer<unknown> = config.serializer ?? JSON;
-  const write: (state: TState) => unknown =
-    config.write ?? ((state: TState) => state);
-  // The result is shallow-merged into the state by `set`
-  const read: (stored: unknown, state: TState) => Partial<TState> =
-    config.read ?? ((stored) => stored as Partial<TState>);
+  const {
+    key,
+    serializer = JSON,
+    syncWithStorageOn = "load",
+    onStorageError,
+  } = config;
 
   if (!storage) {
     onStorageError?.(new StorageUnavailableError(key));
@@ -52,7 +43,8 @@ export const createStorageAdapter = <TState, TActions>(
   }
 
   const syncWithSnapshot = async () => {
-    let nextState: Partial<TState>;
+    // Either the loaded state or an updater that derives it from the current state
+    let nextState: TState | ((state: TState) => TState);
 
     try {
       const prevState = get();
@@ -67,14 +59,11 @@ export const createStorageAdapter = <TState, TActions>(
         }
       }
 
-      if (
-        !currentSnapshot ||
-        currentSnapshot === serializer.stringify(write(get()))
-      ) {
+      if (!currentSnapshot || currentSnapshot === serializer.stringify(get())) {
         return;
       }
 
-      nextState = read(serializer.parse(currentSnapshot), get());
+      nextState = serializer.parse(currentSnapshot);
     } catch (error) {
       onStorageError?.(error);
       return;
@@ -109,7 +98,7 @@ export const createStorageAdapter = <TState, TActions>(
   const onChange = async (newState: TState) => {
     try {
       let currentSnapshot = storage.getItem(key);
-      const newSnapshot = serializer.stringify(write(newState));
+      const newSnapshot = serializer.stringify(newState);
 
       if (isThenable(currentSnapshot)) {
         currentSnapshot = await currentSnapshot;
