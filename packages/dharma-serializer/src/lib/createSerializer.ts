@@ -183,7 +183,7 @@ const create = <TStored>(
  * }
  *
  * const todoSerializer = createSerializer<TodoStateV1>().migrate(
- *   (state): TodoStateV2 => ({ ...state, filter: "all" }),
+ *   (v1): TodoStateV2 => ({ ...v1, filter: "all" }),
  * );
  * ```
  */

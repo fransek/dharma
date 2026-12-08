@@ -37,7 +37,7 @@ export interface TodoStateV2 {
 export type TodoState = TodoStateV2;
 
 export const todoSerializer = createSerializer<TodoStateV1>().migrate(
-  (state): TodoStateV2 => ({ todos: state.items, filter: "all" }),
+  (v1): TodoStateV2 => ({ todos: v1.items, filter: "all" }),
 );
 ```
 
@@ -67,7 +67,7 @@ To store something other than the whole state, end the serializer with `.transfo
 
 ```ts
 export const todoSerializer = createSerializer<TodoStoredV1>()
-  .migrate((state): TodoStoredV2 => ({ todos: state.items, filter: "all" }))
+  .migrate((v1): TodoStoredV2 => ({ todos: v1.items, filter: "all" }))
   .transform<TodoState>({
     write: ({ todos, filter }) => ({ todos, filter }), // leaves out loading
   });

@@ -68,7 +68,7 @@ When a snapshot can't be read, the serializer throws. The error is passed to the
 
 Each migration receives the value returned by the previous one, and `createStore` checks that the serializer matches its own state, so forgetting a migration is a type error. With a transform, `write` must return the latest version and `read` receives it, so changing what is stored without adding a version is a type error too.
 
-Declare an interface for each version, suffixed with its version number, and annotate each migration's return type with it. Each migration is then checked against the shape of its version instead of only being inferred, and the interfaces document how the state has changed over time. Keep the interfaces and the serializer in their own module, so the store stays the same as versions are added.
+Declare an interface for each version, suffixed with its version number, and annotate each migration's return type with it. Each migration is then checked against the shape of its version instead of only being inferred, and the interfaces document how the state has changed over time. Naming each migration's parameter after the version it receives, e.g. `(v1): TodoStateV2 => …`, makes each step read as "from version 1 to version 2". Keep the interfaces and the serializer in their own module, so the store stays the same as versions are added.
 
 <Aside type="caution">
   The state of version 1 is a claim about the data in storage, which isn't
@@ -108,11 +108,11 @@ export interface TodoStateV3 {
 export type TodoState = TodoStateV3;
 
 export const todoSerializer = createSerializer<TodoStateV1>()
-  .migrate((state): TodoStateV2 => ({ ...state, filter: "all" }))
+  .migrate((v1): TodoStateV2 => ({ ...v1, filter: "all" }))
   .migrate(
-    (state): TodoStateV3 => ({
-      ...state,
-      todos: state.todos.map((title) => ({ title, createdAt: new Date() })),
+    (v2): TodoStateV3 => ({
+      ...v2,
+      todos: v2.todos.map((title) => ({ title, createdAt: new Date() })),
     }),
   );
 ```
