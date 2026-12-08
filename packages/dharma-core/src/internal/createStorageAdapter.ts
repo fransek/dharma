@@ -43,7 +43,8 @@ export const createStorageAdapter = <TState, TActions>(
   }
 
   const syncWithSnapshot = async () => {
-    let nextState: TState;
+    // Either the loaded state or an updater that derives it from the current state
+    let nextState: TState | ((state: TState) => TState);
 
     try {
       const prevState = get();

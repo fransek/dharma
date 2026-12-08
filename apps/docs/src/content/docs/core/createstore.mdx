@@ -77,6 +77,7 @@ onChange: async ({ get, set }) => {
 - `syncWithStorageOn?` - When to initially synchronize the store's state with the storage. Defaults to "load".
   Set to "attach" when using SSR to avoid hydration errors. See [Persisting state with SSR](#persisting-state-with-ssr).
 - `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the state of the store.
+  Its `parse` may instead return a function that receives the current state and returns the loaded state, which is applied like an updater passed to `set`.
 - `onStorageError?` - Invoked with the error when the storage or the serializer throws, or with a `StorageUnavailableError` when no storage is available.
   The failed read or write is skipped and the state is left unchanged.
   Storage errors are not logged, so use this to surface them. A missing storage provider is also reported during SSR, where it can be safely ignored.
@@ -142,6 +143,39 @@ const store = createStore({
   }),
 });
 ```
+
+### Persisting part of the state
+
+To leave out values that shouldn't be persisted, like loading and error states, or to store a value in a different shape, use a serializer with a transform from [`dharma-serializer`](/serializer/createserializer#transforms):
+
+```ts
+import { createStore } from "dharma-core";
+import { createSerializer } from "dharma-serializer";
+
+interface TodoState {
+  todos: string[];
+  loading: boolean;
+}
+
+interface TodoStoredV1 {
+  todos: string[];
+}
+
+const todoSerializer = createSerializer<TodoStoredV1>().transform<TodoState>({
+  write: ({ todos }) => ({ todos }),
+});
+
+const initialState: TodoState = { todos: [], loading: false };
+
+const store = createStore({
+  persist: true,
+  key: "todos",
+  initialState,
+  serializer: todoSerializer,
+});
+```
+
+Values that aren't stored keep their current value when a snapshot is loaded, and changes to them don't write to storage.
 
 ### Persisting state with SSR
 

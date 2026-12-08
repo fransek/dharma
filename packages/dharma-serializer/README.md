@@ -60,6 +60,20 @@ export const todoStore = createStore({
 
 When the state changes again, add an interface for the new version and another `.migrate()` to the end. Each migration receives the state returned by the previous one, and `createStore` checks that the last one returns the state of the store.
 
+### Leaving out values
+
+To store something other than the whole state, end the serializer with `.transform()`. `write` returns the value to store, which must be the latest version, and the stored value is shallow-merged into the state when it's loaded:
+
+```ts
+export const todoSerializer = createSerializer<TodoStoredV1>()
+  .migrate((state): TodoStoredV2 => ({ todos: state.items, filter: "all" }))
+  .transform<TodoState>({
+    write: ({ todos, filter }) => ({ todos, filter }), // leaves out loading
+  });
+```
+
+Add `read: (stored, state) => ({ ... })` to store part of a nested object or a value in a different shape.
+
 ## Documentation
 
 For full documentation, visit [dharma.fransek.dev](https://dharma.fransek.dev/serializer/createserializer).

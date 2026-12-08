@@ -405,9 +405,59 @@ describe("createStore", () => {
       const store = createStore({ ...config, serializer: numberSerializer });
       // @ts-expect-error The serializer produces a different state
       createStore({ ...config, serializer: stringSerializer });
+      createStore({
+        persist: true,
+        key,
+        initialState,
+        serializer: {
+          stringify: (value) => String(value.count),
+          // An updater receives the state of the store
+          parse: (value) => (state) => {
+            expectTypeOf(state).toEqualTypeOf<{ count: number }>();
+            return { ...state, count: Number(value) };
+          },
+        },
+      });
+      createStore({
+        persist: true,
+        key,
+        initialState,
+        serializer: {
+          stringify: (value) => String(value.count),
+          // @ts-expect-error An updater must return the state
+          parse: () => (state) => ({ ...state, count: "1" }),
+        },
+      });
 
       // The serializer doesn't affect the inferred state
       expectTypeOf(store.get()).toEqualTypeOf<{ count: number }>();
+    });
+
+    it("should apply an updater returned by the serializer", () => {
+      const initialState = { count: 0, loading: true };
+      const countSerializer: Serializer<typeof initialState> = {
+        stringify: ({ count }) => JSON.stringify({ count }),
+        parse: (value) => (state) => ({ ...state, ...JSON.parse(value) }),
+      };
+      localStorage.setItem(key, JSON.stringify({ count: 5 }));
+      const store = createStore({
+        persist: true,
+        key,
+        initialState,
+        serializer: countSerializer,
+      });
+      expect(store.get()).toEqual({ count: 5, loading: true });
+
+      // Changes to values that aren't stored don't write to storage
+      const setItem = vi.spyOn(Storage.prototype, "setItem");
+      store.set({ loading: false });
+      expect(setItem).not.toHaveBeenCalled();
+
+      // A focus sync keeps the values that aren't stored
+      store.subscribe(listener);
+      localStorage.setItem(key, JSON.stringify({ count: 7 }));
+      window.dispatchEvent(new Event("focus"));
+      expect(store.get()).toEqual({ count: 7, loading: false });
     });
 
     it("should use custom storage", () => {

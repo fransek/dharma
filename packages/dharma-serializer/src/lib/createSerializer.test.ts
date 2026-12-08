@@ -161,6 +161,235 @@ describe("createSerializer", () => {
     });
   });
 
+  it("should load and migrate a snapshot", () => {
+    const serializer = createSerializer<{ items: string[] }>().migrate(
+      ({ items }) => ({ todos: items }),
+    );
+    expect(serializer.load(JSON.stringify({ items: ["a"] }))).toEqual({
+      todos: ["a"],
+    });
+  });
+
+  describe("transform", () => {
+    interface TodoState {
+      todos: string[];
+      filter: "all" | "done";
+      loading: boolean;
+    }
+
+    interface TodoStoredV1 {
+      items: string[];
+    }
+
+    interface TodoStoredV2 {
+      todos: string[];
+      filter: "all" | "done";
+    }
+
+    const state: TodoState = { todos: ["a"], filter: "done", loading: true };
+
+    const todoSerializer = createSerializer<TodoStoredV1>()
+      .migrate(({ items }): TodoStoredV2 => ({ todos: items, filter: "all" }))
+      .transform<TodoState>({
+        write: ({ todos, filter }) => ({ todos, filter }),
+      });
+
+    it("should only store the value returned by write", () => {
+      expect(JSON.parse(todoSerializer.stringify(state))).toEqual({
+        json: { todos: ["a"], filter: "done" },
+        version: 2,
+      });
+    });
+
+    it("should merge the stored value into the state by default", () => {
+      const snapshot = todoSerializer.stringify(state);
+      const initialState: TodoState = {
+        todos: [],
+        filter: "all",
+        loading: false,
+      };
+      expect(todoSerializer.load(snapshot, initialState)).toEqual({
+        todos: ["a"],
+        filter: "done",
+        loading: false,
+      });
+    });
+
+    it("should migrate older snapshots before reading them", () => {
+      const snapshot = JSON.stringify({ items: ["b"] });
+      expect(todoSerializer.version).toBe(2);
+      expect(todoSerializer.load(snapshot, state)).toEqual({
+        todos: ["b"],
+        filter: "all",
+        loading: true,
+      });
+    });
+
+    it("should return an updater from parse", () => {
+      const updater = todoSerializer.parse(todoSerializer.stringify(state));
+      expect(updater).toBeTypeOf("function");
+    });
+
+    it("should merge the partial state returned by read", () => {
+      interface SettingsState {
+        count: number;
+        settings: { theme: "light" | "dark"; draft: string };
+      }
+      const serializer = createSerializer<
+        SettingsState["settings"]["theme"]
+      >().transform<SettingsState>({
+        write: (state) => state.settings.theme,
+        read: (theme, state) => ({ settings: { ...state.settings, theme } }),
+      });
+      const initialState: SettingsState = {
+        count: 1,
+        settings: { theme: "light", draft: "hello" },
+      };
+      expect(serializer.load(JSON.stringify("dark"), initialState)).toEqual({
+        count: 1,
+        settings: { theme: "dark", draft: "hello" },
+      });
+    });
+
+    it("should store values in any shape", () => {
+      const serializer = createSerializer<[number, string]>().transform<{
+        count: number;
+        theme: string;
+        loading: boolean;
+      }>({
+        write: ({ count, theme }) => [count, theme],
+        read: ([count, theme]) => ({ count, theme }),
+      });
+      const snapshot = serializer.stringify({
+        count: 5,
+        theme: "dark",
+        loading: true,
+      });
+      expect(JSON.parse(snapshot).json).toEqual([5, "dark"]);
+      expect(
+        serializer.load(snapshot, { count: 0, theme: "light", loading: false }),
+      ).toEqual({ count: 5, theme: "dark", loading: false });
+    });
+
+    it("should check the transform against the stored value", () => {
+      const v2 = createSerializer<TodoStoredV1>().migrate(
+        ({ items }): TodoStoredV2 => ({ todos: items, filter: "all" }),
+      );
+
+      v2.transform<TodoState>({
+        write: ({ todos, filter }) => ({ todos, filter }),
+        read: (stored) => {
+          expectTypeOf(stored).toEqualTypeOf<TodoStoredV2>();
+          return stored;
+        },
+      });
+      v2.transform<TodoState>({
+        // @ts-expect-error write must return the latest version
+        write: ({ todos }) => ({ todos }),
+      });
+      v2.transform<{ list: string[] }>({
+        write: ({ list }) => ({ todos: list, filter: "all" }),
+        read: ({ todos }) => ({ list: todos }),
+      });
+      // @ts-expect-error read is required when the stored value isn't part of the state
+      v2.transform<{ list: string[] }>({
+        write: ({ list }) => ({ todos: list, filter: "all" }),
+      });
+      v2.transform<TodoState>({
+        write: ({ todos, filter }) => ({ todos, filter }),
+        // @ts-expect-error read must return values of the state's types
+        read: () => ({ loading: "no" }),
+      });
+      expect(
+        // @ts-expect-error There are no migrations after a transform
+        todoSerializer.migrate,
+      ).toBeUndefined();
+    });
+
+    describe("with createStore", () => {
+      const key = "test";
+      const initialState: TodoState = {
+        todos: [],
+        filter: "all",
+        loading: false,
+      };
+
+      beforeEach(() => {
+        localStorage.clear();
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it("should check the serializer against the state type", () => {
+        createStore({
+          persist: true,
+          key,
+          initialState,
+          serializer: todoSerializer,
+        });
+        createStore({
+          persist: true,
+          key,
+          initialState: { todos: [] as string[] },
+          // @ts-expect-error The serializer is for a different state
+          serializer: todoSerializer,
+        });
+      });
+
+      it("should load a snapshot and keep the values that aren't stored", () => {
+        localStorage.setItem(key, JSON.stringify({ items: ["a"] }));
+        const store = createStore({
+          persist: true,
+          key,
+          initialState: { ...initialState, loading: true },
+          serializer: todoSerializer,
+        });
+        expect(store.get()).toEqual({
+          todos: ["a"],
+          filter: "all",
+          loading: true,
+        });
+      });
+
+      it("should not write when only values that aren't stored change", () => {
+        const store = createStore({
+          persist: true,
+          key,
+          initialState,
+          serializer: todoSerializer,
+        });
+        const setItem = vi.spyOn(Storage.prototype, "setItem");
+        store.set({ todos: ["a"] });
+        expect(setItem).toHaveBeenCalledTimes(1);
+        store.set({ loading: true });
+        expect(setItem).toHaveBeenCalledTimes(1);
+      });
+
+      it("should keep the values that aren't stored when syncing", () => {
+        const store = createStore({
+          persist: true,
+          key,
+          initialState,
+          serializer: todoSerializer,
+        });
+        store.subscribe(vi.fn());
+        store.set({ loading: true });
+        localStorage.setItem(
+          key,
+          todoSerializer.stringify({ ...initialState, todos: ["b"] }),
+        );
+        window.dispatchEvent(new Event("focus"));
+        expect(store.get()).toEqual({
+          todos: ["b"],
+          filter: "all",
+          loading: true,
+        });
+      });
+    });
+  });
+
   describe("with createStore", () => {
     const key = "test";
     const initialState = { todos: [] as string[], filter: "all" };

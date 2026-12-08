@@ -85,7 +85,13 @@ export type StorageAPI = {
 export type Serializer<TState = any> = {
   // Method syntax keeps serializers that accept a wider value, like `JSON`, assignable
   stringify(value: TState): string;
-  parse: (value: string) => TState;
+  /**
+   * Converts a stored string back to the state.
+   *
+   * May instead return a function that receives the current state and returns the loaded state,
+   * e.g. to keep values that aren't stored. It is applied like an updater passed to `set`.
+   */
+  parse: (value: string) => TState | ((state: TState) => TState);
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
