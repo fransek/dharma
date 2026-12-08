@@ -1,6 +1,6 @@
 {
   "name": "dharma-serializer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "author": "Frans Ekman <fransedvinekman@gmail.com>",
   "license": "MIT",

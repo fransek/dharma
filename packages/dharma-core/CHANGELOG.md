@@ -1,5 +1,36 @@
 # dharma-core
 
+## 0.17.0
+
+### Minor Changes
+
+- [#158](https://github.com/fransek/dharma/pull/158) [`c851ad8`](https://github.com/fransek/dharma/commit/c851ad89e011064cfff7f8e2c55f5b535d018c73) Thanks [@fransek](https://github.com/fransek)! - **Breaking:** the persistence options are now grouped in the `persist` option. Instead of `persist: true` with `key`, `storage`, `serializer`, `syncWithStorageOn` and `onStorageError` at the top level of the config, pass them in an object:
+
+  ```ts
+  // Before
+  createStore({
+    initialState,
+    persist: true,
+    key: "count",
+    syncWithStorageOn: "attach",
+  });
+
+  // After
+  createStore({
+    initialState,
+    persist: {
+      key: "count",
+      syncWithStorageOn: "attach",
+    },
+  });
+  ```
+
+  `persist: false` and leaving `persist` out still disable persistence. The options are typed as `PersistOptions`. The `PersistConfig` and `NoPersistConfig` types are removed.
+
+- [#157](https://github.com/fransek/dharma/pull/157) [`2c79748`](https://github.com/fransek/dharma/commit/2c797486f0d4c519732b881c327767639b124f71) Thanks [@fransek](https://github.com/fransek)! - A serializer's `parse` may now return a function that receives the current state and returns the loaded state. It is applied like an updater passed to `set`, which lets a serializer keep values that aren't stored, e.g. the transforms of `dharma-serializer`.
+
+- [#156](https://github.com/fransek/dharma/pull/156) [`ea95696`](https://github.com/fransek/dharma/commit/ea95696acc9386d21981f99c3d826f46a8b3c636) Thanks [@fransek](https://github.com/fransek)! - The `serializer` option is now checked against the state of the store, so a serializer that produces a different state is a type error. `Serializer` takes an optional state type parameter, which defaults to `any`, so untyped serializers like `JSON` and `superjson` work as before.
+
 ## 0.16.1
 
 ### Patch Changes
