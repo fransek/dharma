@@ -70,17 +70,17 @@ onChange: async ({ get, set }) => {
 
 **Persistence**
 
-- `persist?` - Whether to persist the state of the store.
-- `key?` - The unique key used to identify this store in storage. Required if `persist` is true.
-- `storage?` - The storage to use for persisting the state. Defaults to local storage if available.
-  The state is synchronized with the storage when the window gains focus, and when another tab changes local or session storage.
-- `syncWithStorageOn?` - When to initially synchronize the store's state with the storage. Defaults to "load".
-  Set to "attach" when using SSR to avoid hydration errors. See [Persisting state with SSR](#persisting-state-with-ssr).
-- `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the state of the store.
-  Its `parse` may instead return a function that receives the current state and returns the loaded state, which is applied like an updater passed to `set`.
-- `onStorageError?` - Invoked with the error when the storage or the serializer throws, or with a `StorageUnavailableError` when no storage is available.
-  The failed read or write is skipped and the state is left unchanged.
-  Storage errors are not logged, so use this to surface them. A missing storage provider is also reported during SSR, where it can be safely ignored.
+- `persist?` - Persists the state of the store in storage when set to an object with the options below. Not persisted if omitted or `false`.
+  - `key` - The unique key used to identify this store in storage.
+  - `storage?` - The storage to use for persisting the state. Defaults to local storage if available.
+    The state is synchronized with the storage when the window gains focus, and when another tab changes local or session storage.
+  - `syncWithStorageOn?` - When to initially synchronize the store's state with the storage. Defaults to "load".
+    Set to "attach" when using SSR to avoid hydration errors. See [Persisting state with SSR](#persisting-state-with-ssr).
+  - `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the state of the store.
+    Its `parse` may instead return a function that receives the current state and returns the loaded state, which is applied like an updater passed to `set`.
+  - `onStorageError?` - Invoked with the error when the storage or the serializer throws, or with a `StorageUnavailableError` when no storage is available.
+    The failed read or write is skipped and the state is left unchanged.
+    Storage errors are not logged, so use this to surface them. A missing storage provider is also reported during SSR, where it can be safely ignored.
 
 <Aside>
   When persisting state it must be serializable. The default serializer is JSON
@@ -134,13 +134,14 @@ const store = createStore({
 import { createStore } from "dharma-core";
 
 const store = createStore({
-  persist: true,
-  key: "count",
   initialState: { count: 0 },
   actions: ({ set }) => ({
     increment: () => set((state) => ({ count: state.count + 1 })),
     decrement: () => set((state) => ({ count: state.count - 1 })),
   }),
+  persist: {
+    key: "count",
+  },
 });
 ```
 
@@ -168,10 +169,11 @@ const todoSerializer = createSerializer<TodoStoredV1>().transform<TodoState>({
 const initialState: TodoState = { todos: [], loading: false };
 
 const store = createStore({
-  persist: true,
-  key: "todos",
   initialState,
-  serializer: todoSerializer,
+  persist: {
+    key: "todos",
+    serializer: todoSerializer,
+  },
 });
 ```
 
@@ -187,14 +189,15 @@ Setting `syncWithStorageOn` to `"attach"` delays the read until the store is fir
 import { createStore } from "dharma-core";
 
 const store = createStore({
-  persist: true,
-  key: "count",
-  syncWithStorageOn: "attach",
   initialState: { count: 0 },
-  onStorageError: (error) => {
-    // There's no storage on the server, so nothing to report
-    if (typeof window === "undefined") return;
-    reportError(error);
+  persist: {
+    key: "count",
+    syncWithStorageOn: "attach",
+    onStorageError: (error) => {
+      // There's no storage on the server, so nothing to report
+      if (typeof window === "undefined") return;
+      reportError(error);
+    },
   },
 });
 ```
@@ -212,15 +215,16 @@ import { createStore } from "dharma-core";
 import superjson from "superjson";
 
 const store = createStore({
-  persist: true,
-  key: "count",
-  storage: sessionStorage,
-  serializer: superjson,
   initialState: { count: 0 },
   actions: ({ set }) => ({
     increment: () => set((state) => ({ count: state.count + 1 })),
     decrement: () => set((state) => ({ count: state.count - 1 })),
   }),
+  persist: {
+    key: "count",
+    storage: sessionStorage,
+    serializer: superjson,
+  },
 });
 ```
 
@@ -257,11 +261,12 @@ import { TodoState, todoSerializer } from "./todoSerializer";
 const initialState: TodoState = { todos: [], filter: "all" };
 
 export const todoStore = createStore({
-  persist: true,
-  key: "todos",
   initialState,
-  serializer: todoSerializer,
-  onStorageError: (error) => reportError(error),
+  persist: {
+    key: "todos",
+    serializer: todoSerializer,
+    onStorageError: (error) => reportError(error),
+  },
 });
 ```
 
@@ -273,9 +278,10 @@ If you don't need to keep the old state, changing the `key` is simpler. The stor
 localStorage.removeItem("todos");
 
 const store = createStore({
-  persist: true,
-  key: "todos-v2",
   initialState,
+  persist: {
+    key: "todos-v2",
+  },
 });
 ```
 
@@ -285,9 +291,10 @@ const store = createStore({
 import { createStore } from "dharma-core";
 
 const store = createStore({
-  persist: true,
-  key: "count",
   initialState: { count: 0 },
-  onStorageError: (error) => reportError(error),
+  persist: {
+    key: "count",
+    onStorageError: (error) => reportError(error),
+  },
 });
 ```

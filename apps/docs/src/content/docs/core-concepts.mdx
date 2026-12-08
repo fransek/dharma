@@ -70,19 +70,20 @@ function Counter() {
 
 Dharma stores can easily persist their state to a key-value storage, like `localStorage` in the browser or `AsyncStorage` in React Native.
 
-To enable persistence, set `persist: true` and provide a unique `key` when creating the store.
+To enable persistence, set `persist` to an object with a unique `key` when creating the store.
 This `key` is used to identify the store in the storage.
 
 ```ts
 import { createStore } from "dharma-core";
 
 const store = createStore({
-  persist: true,
-  key: "counter", // Unique key for storage
   initialState: { count: 0 },
   actions: ({ set }) => ({
     increment: () => set((state) => ({ count: state.count + 1 })),
   }),
+  persist: {
+    key: "counter", // Unique key for storage
+  },
 });
 ```
 

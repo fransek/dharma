@@ -1,5 +1,5 @@
 import { StorageUnavailableError } from "../lib/StorageUnavailableError";
-import { SetState, StorageAPI, StoreConfig } from "../types/types";
+import { PersistOptions, SetState, StorageAPI } from "../types/types";
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | null)?.then === "function";
@@ -13,12 +13,12 @@ const getDefaultStorage = (): StorageAPI | undefined => {
   }
 };
 
-export const createStorageAdapter = <TState, TActions>(
-  config: StoreConfig<TState, TActions>,
+export const createStorageAdapter = <TState>(
+  options: PersistOptions<TState> | false | undefined,
   get: () => TState,
   set: SetState<TState>,
 ) => {
-  if (!config.persist) {
+  if (!options) {
     return null;
   }
 
@@ -28,14 +28,14 @@ export const createStorageAdapter = <TState, TActions>(
     IS_BROWSER && typeof window.addEventListener === "function";
 
   const storage =
-    config.storage ?? (IS_BROWSER ? getDefaultStorage() : undefined);
+    options.storage ?? (IS_BROWSER ? getDefaultStorage() : undefined);
 
   const {
     key,
     serializer = JSON,
     syncWithStorageOn = "load",
     onStorageError,
-  } = config;
+  } = options;
 
   if (!storage) {
     onStorageError?.(new StorageUnavailableError(key));

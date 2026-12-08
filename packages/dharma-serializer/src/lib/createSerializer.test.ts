@@ -324,27 +324,30 @@ describe("createSerializer", () => {
 
       it("should check the serializer against the state type", () => {
         createStore({
-          persist: true,
-          key,
+          persist: {
+            key,
+            serializer: todoSerializer,
+          },
           initialState,
-          serializer: todoSerializer,
         });
         createStore({
-          persist: true,
-          key,
+          persist: {
+            key,
+            // @ts-expect-error The serializer is for a different state
+            serializer: todoSerializer,
+          },
           initialState: { todos: [] as string[] },
-          // @ts-expect-error The serializer is for a different state
-          serializer: todoSerializer,
         });
       });
 
       it("should load a snapshot and keep the values that aren't stored", () => {
         localStorage.setItem(key, JSON.stringify({ items: ["a"] }));
         const store = createStore({
-          persist: true,
-          key,
+          persist: {
+            key,
+            serializer: todoSerializer,
+          },
           initialState: { ...initialState, loading: true },
-          serializer: todoSerializer,
         });
         expect(store.get()).toEqual({
           todos: ["a"],
@@ -355,10 +358,11 @@ describe("createSerializer", () => {
 
       it("should not write when only values that aren't stored change", () => {
         const store = createStore({
-          persist: true,
-          key,
+          persist: {
+            key,
+            serializer: todoSerializer,
+          },
           initialState,
-          serializer: todoSerializer,
         });
         const setItem = vi.spyOn(Storage.prototype, "setItem");
         store.set({ todos: ["a"] });
@@ -369,10 +373,11 @@ describe("createSerializer", () => {
 
       it("should keep the values that aren't stored when syncing", () => {
         const store = createStore({
-          persist: true,
-          key,
+          persist: {
+            key,
+            serializer: todoSerializer,
+          },
           initialState,
-          serializer: todoSerializer,
         });
         store.subscribe(vi.fn());
         store.set({ loading: true });
@@ -408,23 +413,25 @@ describe("createSerializer", () => {
 
     const createTodoStore = (onStorageError = vi.fn()) =>
       createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          serializer,
+          onStorageError,
+        },
         initialState,
-        serializer,
-        onStorageError,
       });
 
     it("should check the serializer against the state type", () => {
       createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          // @ts-expect-error The serializer is missing the filter
+          serializer: serializer.migrate(({ todos }) => ({ todos })),
+        },
         initialState,
-        // @ts-expect-error The serializer is missing the filter
-        serializer: serializer.migrate(({ todos }) => ({ todos })),
       });
       // superjson is still accepted as an untyped serializer
-      createStore({ persist: true, key, initialState, serializer: SuperJSON });
+      createStore({ initialState, persist: { key, serializer: SuperJSON } });
     });
 
     it("should migrate the snapshot and persist the result", () => {

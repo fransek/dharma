@@ -6,11 +6,9 @@ import { createStore } from "./createStore";
 import { StorageUnavailableError } from "./StorageUnavailableError";
 
 describe("createStore (node)", () => {
-  const baseConfig = {
-    persist: true,
-    key: "test",
-    initialState: { count: 0 },
-  };
+  const key = "test";
+  const initialState = { count: 0 };
+  const baseConfig = { initialState, persist: { key } };
 
   it("should not throw in a node environment", () => {
     expect(() => createStore(baseConfig)).not.toThrow();
@@ -19,14 +17,17 @@ describe("createStore (node)", () => {
   it("should not throw when window has no event listener API", () => {
     // React Native defines window as globalThis without addEventListener
     vi.stubGlobal("window", globalThis);
-    const store = createStore({ ...baseConfig, storage: new CustomStorage() });
+    const store = createStore({
+      initialState,
+      persist: { key, storage: new CustomStorage() },
+    });
     expect(() => store.subscribe(vi.fn())()).not.toThrow();
     vi.unstubAllGlobals();
   });
 
   it("should use the provided storage", () => {
     const storage = new CustomStorage();
-    const store = createStore({ ...baseConfig, storage });
+    const store = createStore({ initialState, persist: { key, storage } });
     store.set({ count: 1 });
     expect(storage.getItem("test")).toBe(JSON.stringify({ count: 1 }));
   });
@@ -34,9 +35,12 @@ describe("createStore (node)", () => {
   it("should report storage errors", () => {
     const onStorageError = vi.fn();
     const store = createStore({
-      ...baseConfig,
-      storage: new FaultyStorage(),
-      onStorageError,
+      initialState,
+      persist: {
+        key,
+        storage: new FaultyStorage(),
+        onStorageError,
+      },
     });
     expect(onStorageError).toHaveBeenLastCalledWith(new Error("Storage error"));
 
@@ -48,14 +52,17 @@ describe("createStore (node)", () => {
     const onStorageError = vi.fn();
     const error = new Error("Write failed");
     const store = createStore({
-      ...baseConfig,
-      storage: {
-        getItem: () => null,
-        setItem: () => {
-          throw error;
+      initialState,
+      persist: {
+        key,
+        storage: {
+          getItem: () => null,
+          setItem: () => {
+            throw error;
+          },
         },
+        onStorageError,
       },
-      onStorageError,
     });
     store.set({ count: 1 });
     expect(onStorageError).toHaveBeenCalledExactlyOnceWith(error);
@@ -65,8 +72,11 @@ describe("createStore (node)", () => {
     const onStorageError = vi.fn();
     const storage = new CustomStorage();
     storage.setItem("test", "{not json");
-    const store = createStore({ ...baseConfig, storage, onStorageError });
-    expect(store.get()).toEqual(baseConfig.initialState);
+    const store = createStore({
+      initialState,
+      persist: { key, storage, onStorageError },
+    });
+    expect(store.get()).toEqual(initialState);
     expect(onStorageError).toHaveBeenCalledExactlyOnceWith(
       expect.any(SyntaxError),
     );
@@ -77,15 +87,18 @@ describe("createStore (node)", () => {
     const error = new Error("Serialize error");
     const storage = new CustomStorage();
     const store = createStore({
-      ...baseConfig,
-      storage,
-      serializer: {
-        parse: JSON.parse,
-        stringify: () => {
-          throw error;
+      initialState,
+      persist: {
+        key,
+        storage,
+        serializer: {
+          parse: JSON.parse,
+          stringify: () => {
+            throw error;
+          },
         },
+        onStorageError,
       },
-      onStorageError,
     });
     store.set({ count: 1 });
     expect(storage.getItem("test")).toBeNull();
@@ -94,7 +107,7 @@ describe("createStore (node)", () => {
 
   it("should report a missing storage provider outside the browser", () => {
     const onStorageError = vi.fn();
-    createStore({ ...baseConfig, onStorageError });
+    createStore({ initialState, persist: { key, onStorageError } });
     expect(onStorageError).toHaveBeenCalledExactlyOnceWith(
       expect.any(StorageUnavailableError),
     );

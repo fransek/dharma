@@ -125,11 +125,12 @@ import { TodoState, todoSerializer } from "./todoSerializer";
 const initialState: TodoState = { todos: [], filter: "all" };
 
 export const todoStore = createStore({
-  persist: true,
-  key: "todos",
   initialState,
-  serializer: todoSerializer,
-  onStorageError: (error) => reportError(error),
+  persist: {
+    key: "todos",
+    serializer: todoSerializer,
+    onStorageError: (error) => reportError(error),
+  },
 });
 ```
 
@@ -354,14 +355,15 @@ import { createStore } from "dharma-core";
 import { SnapshotVersionError } from "dharma-serializer";
 
 const store = createStore({
-  persist: true,
-  key: "todos",
   initialState,
-  serializer,
-  onStorageError: (error) => {
-    // Expected in tabs running an older version of the app
-    if (error instanceof SnapshotVersionError) return;
-    reportError(error);
+  persist: {
+    key: "todos",
+    serializer,
+    onStorageError: (error) => {
+      // Expected in tabs running an older version of the app
+      if (error instanceof SnapshotVersionError) return;
+      reportError(error);
+    },
   },
 });
 ```

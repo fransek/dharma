@@ -95,16 +95,10 @@ export type Serializer<TState = any> = {
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-export type NoPersistConfig = {
-  /** Whether to persist the state of the store. */
-  persist?: false;
-};
-
+/** Options for persisting the state of a store. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type PersistConfig<TState = any> = {
-  /** Whether to persist the state of the store. */
-  persist: true;
-  /** The unique key used to identify this store in storage. Required if `persist` is true. */
+export type PersistOptions<TState = any> = {
+  /** The unique key used to identify this store in storage. */
   key: string;
   /** The storage to use for persisting the state. Defaults to local storage if available. */
   storage?: StorageAPI;
@@ -120,8 +114,10 @@ export type PersistConfig<TState = any> = {
   onStorageError?: (error: unknown) => void;
 };
 
-export type StoreConfig<TState, TActions> = BaseConfig<TState, TActions> &
-  (PersistConfig<TState> | NoPersistConfig);
+export type StoreConfig<TState, TActions> = BaseConfig<TState, TActions> & {
+  /** Persists the state of the store in storage. Not persisted if omitted or false. */
+  persist?: PersistOptions<TState> | false;
+};
 
 /** @deprecated Use `StateContext` instead. */
 export type StoreEventContext<TState> = StateContext<TState>;

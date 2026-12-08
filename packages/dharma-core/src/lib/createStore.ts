@@ -53,7 +53,7 @@ export const createStore = <TState, TActions = undefined>(
 
   const actions = config.actions?.(ctx) as TActions;
 
-  const storageAdapter = createStorageAdapter(config, get, set);
+  const storageAdapter = createStorageAdapter(config.persist, get, set);
 
   const subscribe = (listener: Listener<TState>) => {
     if (listeners.size === 0) {

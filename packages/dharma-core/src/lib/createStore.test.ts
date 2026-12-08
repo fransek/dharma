@@ -250,8 +250,9 @@ describe("createStore", () => {
 
     it("should initialize with the given initial state", () => {
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+        },
         initialState,
       });
       expect(store.get()).toEqual(initialState);
@@ -259,8 +260,9 @@ describe("createStore", () => {
 
     it("should persist state changes to localStorage", () => {
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+        },
         initialState,
       });
       store.subscribe(listener);
@@ -272,8 +274,9 @@ describe("createStore", () => {
     it("should load state from localStorage if available", () => {
       localStorage.setItem(key, JSON.stringify({ count: 1 }));
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+        },
         initialState,
       });
       expect(store.get()).toEqual({ count: 1 });
@@ -282,10 +285,11 @@ describe("createStore", () => {
     it("should load state from localStorage on attach if available", () => {
       localStorage.setItem(key, JSON.stringify({ count: 1 }));
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          syncWithStorageOn: "attach",
+        },
         initialState,
-        syncWithStorageOn: "attach",
       });
       expect(store.get()).toEqual({ count: 0 });
       store.subscribe(listener);
@@ -295,18 +299,20 @@ describe("createStore", () => {
     it("should load state from sessionStorage if available", () => {
       sessionStorage.setItem(key, JSON.stringify({ count: 2 }));
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          storage: sessionStorage,
+        },
         initialState,
-        storage: sessionStorage,
       });
       expect(store.get()).toEqual({ count: 2 });
     });
 
     it("should update state when window gains focus", () => {
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+        },
         initialState,
       });
       store.subscribe(listener);
@@ -320,8 +326,9 @@ describe("createStore", () => {
       const addEventListenerSpy = vi.spyOn(window, "addEventListener");
       const removeEventListenerSpy = vi.spyOn(window, "removeEventListener");
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+        },
         initialState,
       });
       const unsubscribe = store.subscribe(vi.fn());
@@ -336,8 +343,9 @@ describe("createStore", () => {
 
     it("should update state when the storage changes in another tab", () => {
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+        },
         initialState,
       });
       store.subscribe(listener);
@@ -355,14 +363,15 @@ describe("createStore", () => {
     it("should not overwrite state set while loading from async storage", async () => {
       const pendingReads: ((value: string) => void)[] = [];
       const store = createStore({
-        persist: true,
-        key,
-        initialState,
-        storage: {
-          getItem: () =>
-            new Promise<string>((resolve) => pendingReads.push(resolve)),
-          setItem: vi.fn(),
+        persist: {
+          key,
+          storage: {
+            getItem: () =>
+              new Promise<string>((resolve) => pendingReads.push(resolve)),
+            setItem: vi.fn(),
+          },
         },
+        initialState,
       });
       store.set({ count: 1 });
       pendingReads.forEach((resolve) => resolve(JSON.stringify({ count: 5 })));
@@ -376,10 +385,11 @@ describe("createStore", () => {
         parse: vi.fn(),
       };
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          serializer: customSerializer,
+        },
         initialState,
-        serializer: customSerializer,
       });
       store.set({ count: 1 });
       expect(customSerializer.stringify).toHaveBeenCalledWith({ count: 1 });
@@ -398,35 +408,44 @@ describe("createStore", () => {
         stringify: (value) => JSON.stringify(value),
         parse: (value) => JSON.parse(value),
       };
-      const config = { persist: true as const, key, initialState };
-
-      createStore({ ...config, serializer: JSON });
-      createStore({ ...config, serializer: untypedSerializer });
-      const store = createStore({ ...config, serializer: numberSerializer });
-      // @ts-expect-error The serializer produces a different state
-      createStore({ ...config, serializer: stringSerializer });
+      createStore({ initialState, persist: { key, serializer: JSON } });
       createStore({
-        persist: true,
-        key,
         initialState,
-        serializer: {
-          stringify: (value) => String(value.count),
-          // An updater receives the state of the store
-          parse: (value) => (state) => {
-            expectTypeOf(state).toEqualTypeOf<{ count: number }>();
-            return { ...state, count: Number(value) };
-          },
-        },
+        persist: { key, serializer: untypedSerializer },
+      });
+      const store = createStore({
+        initialState,
+        persist: { key, serializer: numberSerializer },
       });
       createStore({
-        persist: true,
-        key,
         initialState,
-        serializer: {
-          stringify: (value) => String(value.count),
-          // @ts-expect-error An updater must return the state
-          parse: () => (state) => ({ ...state, count: "1" }),
+        // @ts-expect-error The serializer produces a different state
+        persist: { key, serializer: stringSerializer },
+      });
+      createStore({
+        persist: {
+          key,
+          serializer: {
+            stringify: (value) => String(value.count),
+            // An updater receives the state of the store
+            parse: (value) => (state) => {
+              expectTypeOf(state).toEqualTypeOf<{ count: number }>();
+              return { ...state, count: Number(value) };
+            },
+          },
         },
+        initialState,
+      });
+      createStore({
+        persist: {
+          key,
+          serializer: {
+            stringify: (value) => String(value.count),
+            // @ts-expect-error An updater must return the state
+            parse: () => (state) => ({ ...state, count: "1" }),
+          },
+        },
+        initialState,
       });
 
       // The serializer doesn't affect the inferred state
@@ -441,10 +460,11 @@ describe("createStore", () => {
       };
       localStorage.setItem(key, JSON.stringify({ count: 5 }));
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          serializer: countSerializer,
+        },
         initialState,
-        serializer: countSerializer,
       });
       expect(store.get()).toEqual({ count: 5, loading: true });
 
@@ -466,10 +486,11 @@ describe("createStore", () => {
         setItem: vi.fn(),
       };
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          storage: customStorage,
+        },
         initialState,
-        storage: customStorage,
       });
       store.set({ count: 1 });
       expect(customStorage.setItem).toHaveBeenCalledWith(
@@ -483,8 +504,9 @@ describe("createStore", () => {
       const onChange = vi.fn(({ get }) => seen.push(get()));
       const store = createStore({
         initialState: { count: 0 },
-        persist: true,
-        key: "clamped",
+        persist: {
+          key: "clamped",
+        },
         onChange,
       });
       createEffect(store, ({ count }) => {
@@ -500,8 +522,9 @@ describe("createStore", () => {
 
     it("should persist changes made in onChange", () => {
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+        },
         initialState: { count: 0, other: "foo" },
         onChange: ({ get, set }) => set({ other: get().other + "bar" }),
       });
@@ -515,14 +538,15 @@ describe("createStore", () => {
       const onStorageError = vi.fn();
       const error = new Error("Write failed");
       const store = createStore({
-        persist: true,
-        key,
-        initialState,
-        storage: {
-          getItem: async () => null,
-          setItem: () => Promise.reject(error),
+        persist: {
+          key,
+          storage: {
+            getItem: async () => null,
+            setItem: () => Promise.reject(error),
+          },
+          onStorageError,
         },
-        onStorageError,
+        initialState,
       });
       store.set({ count: 1 });
       await vi.waitFor(() =>
@@ -535,7 +559,7 @@ describe("createStore", () => {
       vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
         throw new DOMException("Access denied", "SecurityError");
       });
-      createStore({ persist: true, key, initialState, onStorageError });
+      createStore({ initialState, persist: { key, onStorageError } });
       expect(onStorageError).toHaveBeenCalledExactlyOnceWith(
         expect.any(StorageUnavailableError),
       );
@@ -545,14 +569,15 @@ describe("createStore", () => {
       const onStorageError = vi.fn();
       const error = new Error("Read failed");
       createStore({
-        persist: true,
-        key,
-        initialState,
-        storage: {
-          getItem: () => Promise.reject(error),
-          setItem: vi.fn(),
+        persist: {
+          key,
+          storage: {
+            getItem: () => Promise.reject(error),
+            setItem: vi.fn(),
+          },
+          onStorageError,
         },
-        onStorageError,
+        initialState,
       });
       await vi.waitFor(() =>
         expect(onStorageError).toHaveBeenCalledWith(error),
@@ -563,23 +588,24 @@ describe("createStore", () => {
       vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
         throw new DOMException("Access denied", "SecurityError");
       });
-      const store = createStore({ persist: true, key, initialState });
+      const store = createStore({ initialState, persist: { key } });
       expect(store.get()).toEqual(initialState);
     });
 
     it("should support storage that returns non-native thenables", async () => {
       const store = createStore({
-        persist: true,
-        key,
-        initialState,
-        storage: {
-          getItem: () =>
-            ({
-              then: (resolve: (value: string) => void) =>
-                resolve(JSON.stringify({ count: 3 })),
-            }) as unknown as Promise<string>,
-          setItem: vi.fn(),
+        persist: {
+          key,
+          storage: {
+            getItem: () =>
+              ({
+                then: (resolve: (value: string) => void) =>
+                  resolve(JSON.stringify({ count: 3 })),
+              }) as unknown as Promise<string>,
+            setItem: vi.fn(),
+          },
         },
+        initialState,
       });
       await vi.waitFor(() => expect(store.get()).toEqual({ count: 3 }));
     });
@@ -589,10 +615,11 @@ describe("createStore", () => {
       vi.spyOn(AsyncStorage, "setItem");
 
       const store = createStore({
-        persist: true,
-        key,
+        persist: {
+          key,
+          storage: AsyncStorage,
+        },
         initialState,
-        storage: AsyncStorage,
       });
       store.subscribe(listener);
       expect(listener).toHaveBeenCalledExactlyOnceWith(initialState);
