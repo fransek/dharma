@@ -1,0 +1,187 @@
+---
+title: createSerializer
+description: createSerializer API reference.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+Creates a serializer for persisted stores that stores the state with [superjson](https://github.com/flightcontrolhq/superjson) along with a version number, and migrates snapshots saved by older versions of your app when they are read.
+
+```ts
+const serializer = createSerializer<TState>(options?)
+  .migrate(migration)
+  .migrate(migration);
+```
+
+## Installation
+
+```sh
+npm install dharma-serializer
+# or
+pnpm add dharma-serializer
+# or
+yarn add dharma-serializer
+```
+
+## Parameters
+
+- `TState` - The state of version 1. Defaults to `unknown`.
+- `options.superjson?` - The superjson instance to use, e.g. one with custom types registered. Defaults to the default superjson instance.
+
+## Returns
+
+A serializer to pass as the `serializer` option of [`createStore`](/core/createstore), with:
+
+- `migrate(migration)` - Returns a new serializer with a migration to the next version. `migration` receives a state of the current version and returns a state of the next one.
+- `version` - The current version. The first version is 1, and each migration adds one.
+
+## How it works
+
+The state is saved with superjson, with its version beside superjson's output:
+
+```json
+{ "json": { "todos": [] }, "meta": { "values": {} }, "version": 2 }
+```
+
+When a snapshot is read, every migration after its version runs in order, so users who skip versions of your app are migrated too. The migrated state is written back to storage, so each snapshot is only migrated once.
+
+Since superjson is used, values that JSON can't represent, like `Date`, `Map`, `Set` and `BigInt`, are preserved.
+
+When a snapshot can't be read, the serializer throws. The error is passed to the store's `onStorageError`, and the store keeps its initial state without overwriting the snapshot until the state changes. This happens when:
+
+- The snapshot was saved by a newer version. A `SnapshotVersionError` is thrown, with the `version` of the snapshot and the `currentVersion` of the serializer.
+- A migration throws.
+
+<Aside>
+  Newer snapshots are expected after a rollback, or in a tab still running an
+  older version of your app. Since persisted stores sync with changes made in
+  other tabs, throwing keeps the older tab from loading state it doesn't
+  understand.
+</Aside>
+
+## Type safety
+
+Each migration receives the state returned by the previous one, and `createStore` checks that the state returned by the last migration matches its own state, so forgetting a migration is a type error.
+
+Declare an interface for each version, suffixed with its version number, and annotate each migration's return type with it. Each migration is then checked against the shape of its version instead of only being inferred, and the interfaces document how the state has changed over time. Keep the interfaces and the serializer in their own module, so the store stays the same as versions are added.
+
+<Aside type="caution">
+  The state of version 1 is a claim about the data in storage, which isn't
+  validated. If the snapshots might not match it, declare it as `unknown` and
+  check the state in the first migration.
+</Aside>
+
+## Usage
+
+### Basic example
+
+```ts
+// todoSerializer.ts
+import { createSerializer } from "dharma-serializer";
+
+export interface Todo {
+  title: string;
+  createdAt: Date;
+}
+
+export interface TodoStateV1 {
+  todos: string[];
+}
+
+// Adds a filter
+export interface TodoStateV2 {
+  todos: string[];
+  filter: string;
+}
+
+// Stores todos as objects instead of titles
+export interface TodoStateV3 {
+  todos: Todo[];
+  filter: string;
+}
+
+export type TodoState = TodoStateV3;
+
+export const todoSerializer = createSerializer<TodoStateV1>()
+  .migrate((state): TodoStateV2 => ({ ...state, filter: "all" }))
+  .migrate(
+    (state): TodoStateV3 => ({
+      ...state,
+      todos: state.todos.map((title) => ({ title, createdAt: new Date() })),
+    }),
+  );
+```
+
+```ts
+// todoStore.ts
+import { createStore } from "dharma-core";
+import { TodoState, todoSerializer } from "./todoSerializer";
+
+const initialState: TodoState = { todos: [], filter: "all" };
+
+export const todoStore = createStore({
+  persist: true,
+  key: "todos",
+  initialState,
+  serializer: todoSerializer,
+  onStorageError: (error) => reportError(error),
+});
+```
+
+When the state changes again, add an interface for the new version, point `TodoState` to it, and add another migration to the end. Don't remove or reorder migrations, since the version is counted from them.
+
+### Migrating from another serializer
+
+Snapshots without a version are treated as version 1. This includes snapshots saved by the default JSON serializer and by `superjson`, so an existing store can switch to `createSerializer` without losing its state. If the state hasn't changed, use the current state as version 1:
+
+```ts
+export interface TodoStateV1 {
+  todos: Todo[];
+  filter: string;
+}
+
+export type TodoState = TodoStateV1;
+
+export const todoSerializer = createSerializer<TodoStateV1>();
+```
+
+<Aside type="caution">
+  A snapshot saved by the JSON serializer is detected by not looking like
+  superjson output. If your state has a top-level `json` property, it will be
+  mistaken for a superjson snapshot, and a top-level `version` property next to
+  it would be read as the version.
+</Aside>
+
+### Custom types
+
+Pass your own superjson instance to use custom types:
+
+```ts
+import { SuperJSON } from "superjson";
+import { createSerializer } from "dharma-serializer";
+import { Point } from "./point";
+
+const superjson = new SuperJSON();
+superjson.registerClass(Point);
+
+const serializer = createSerializer<{ point: Point }>({ superjson });
+```
+
+### Handling version errors
+
+```ts
+import { createStore } from "dharma-core";
+import { SnapshotVersionError } from "dharma-serializer";
+
+const store = createStore({
+  persist: true,
+  key: "todos",
+  initialState,
+  serializer,
+  onStorageError: (error) => {
+    // Expected in tabs running an older version of the app
+    if (error instanceof SnapshotVersionError) return;
+    reportError(error);
+  },
+});
+```

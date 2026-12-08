@@ -76,7 +76,7 @@ onChange: async ({ get, set }) => {
   The state is synchronized with the storage when the window gains focus, and when another tab changes local or session storage.
 - `syncWithStorageOn?` - When to initially synchronize the store's state with the storage. Defaults to "load".
   Set to "attach" when using SSR to avoid hydration errors. See [Persisting state with SSR](#persisting-state-with-ssr).
-- `serializer?` - The serializer to use for storing the state. Defaults to JSON.
+- `serializer?` - The serializer to use for storing the state. Defaults to JSON. A typed serializer must produce the state of the store.
 - `onStorageError?` - Invoked with the error when the storage or the serializer throws, or with a `StorageUnavailableError` when no storage is available.
   The failed read or write is skipped and the state is left unchanged.
   Storage errors are not logged, so use this to surface them. A missing storage provider is also reported during SSR, where it can be safely ignored.
@@ -84,7 +84,9 @@ onChange: async ({ get, set }) => {
 <Aside>
   When persisting state it must be serializable. The default serializer is JSON
   which has some limitations. If you need more versatility
-  [superjson](https://github.com/flightcontrolhq/superjson) is recommended.
+  [superjson](https://github.com/flightcontrolhq/superjson) is recommended, or
+  [`dharma-serializer`](/serializer/createserializer), which builds on superjson
+  and adds versioning and migrations.
 </Aside>
 
 ## Usage
@@ -185,6 +187,61 @@ const store = createStore({
     increment: () => set((state) => ({ count: state.count + 1 })),
     decrement: () => set((state) => ({ count: state.count - 1 })),
   }),
+});
+```
+
+### Migrating persisted state
+
+When the shape of a persisted state changes, snapshots saved by an earlier version of your app no longer match it. [`createSerializer`](/serializer/createserializer) from `dharma-serializer` stores a version number with the state and migrates older snapshots when they are read:
+
+```ts
+// todoSerializer.ts
+import { createSerializer } from "dharma-serializer";
+
+// Saved before versioning was added
+export interface TodoStateV1 {
+  items: string[];
+}
+
+export interface TodoStateV2 {
+  todos: string[];
+  filter: string;
+}
+
+export type TodoState = TodoStateV2;
+
+export const todoSerializer = createSerializer<TodoStateV1>().migrate(
+  (state): TodoStateV2 => ({ todos: state.items, filter: "all" }),
+);
+```
+
+```ts
+// todoStore.ts
+import { createStore } from "dharma-core";
+import { TodoState, todoSerializer } from "./todoSerializer";
+
+const initialState: TodoState = { todos: [], filter: "all" };
+
+export const todoStore = createStore({
+  persist: true,
+  key: "todos",
+  initialState,
+  serializer: todoSerializer,
+  onStorageError: (error) => reportError(error),
+});
+```
+
+When the state changes again, add an interface for the new version and another migration to the serializer.
+
+If you don't need to keep the old state, changing the `key` is simpler. The store then starts from the initial state, and the old snapshot is left in storage until you remove it:
+
+```ts
+localStorage.removeItem("todos");
+
+const store = createStore({
+  persist: true,
+  key: "todos-v2",
+  initialState,
 });
 ```
 
