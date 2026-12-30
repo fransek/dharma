@@ -5,6 +5,8 @@ import { useRef, useSyncExternalStore } from "react";
 /**
  * A hook used to access a store created with `createStore` and bind it to a component.
  *
+ * Renders with the initial state on the server and during hydration, so that the two always match.
+ *
  * @param {Store<TState, TActions>} store - The store created with `createStore`.
  * @param {(state: TState) => TSelection} [select] - A function to select a subset of the state. Can prevent unnecessary re-renders.
  * @returns {TSelection} The selected state from the store.
@@ -17,12 +19,12 @@ export const useStore = <TState, TActions, TSelection = TState>(
 ): TSelection => {
   const snapshotRef = useRef<TSelection | null>(null);
 
-  const getSelection = () => {
+  const getSelectionOf = (state: TState) => {
     if (!select) {
-      return store.get();
+      return state;
     }
 
-    const newState = select(store.get());
+    const newState = select(state);
 
     if (!deeplyEquals(snapshotRef.current, newState)) {
       snapshotRef.current = newState;
@@ -33,7 +35,7 @@ export const useStore = <TState, TActions, TSelection = TState>(
 
   return useSyncExternalStore(
     store.subscribe,
-    getSelection,
-    getSelection,
+    () => getSelectionOf(store.get()),
+    () => getSelectionOf(store.initialState),
   ) as TSelection;
 };

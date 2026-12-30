@@ -53,11 +53,40 @@ export const createStore = <TState, TActions = undefined>(
 
   const actions = config.actions?.(ctx) as TActions;
 
-  const storageAdapter = createStorageAdapter(config.persist, get, set);
+  const onStorageRead = (stateModifier: StateModifier<TState>) => {
+    const prevState = state;
+    const wasHydrated = hydrated;
+
+    // Set before the state, so listeners see both change at once
+    hydrated = true;
+    set(stateModifier);
+
+    if (!wasHydrated && Object.is(state, prevState)) {
+      notify();
+    }
+  };
+
+  const storageAdapter = createStorageAdapter(
+    config.persist,
+    get,
+    onStorageRead,
+  );
+
+  // Without storage there is nothing to wait for, but a store that syncs on
+  // attach still waits for it, so that it starts out the same on the server
+  let hydrated =
+    !storageAdapter &&
+    !(config.persist && config.persist.syncWithStorageOn === "attach");
+
+  const isHydrated = () => hydrated;
 
   const subscribe = (listener: Listener<TState>) => {
     if (listeners.size === 0) {
-      storageAdapter?.onAttach();
+      if (storageAdapter) {
+        storageAdapter.onAttach();
+      } else {
+        hydrated = true;
+      }
       onAttach?.(ctx);
     }
 
@@ -72,6 +101,10 @@ export const createStore = <TState, TActions = undefined>(
     };
   };
 
+  const notify = () => {
+    listeners.forEach((listener) => listener(state));
+  };
+
   const dispatch = () => {
     isSilent = true;
     try {
@@ -80,7 +113,7 @@ export const createStore = <TState, TActions = undefined>(
       isSilent = false;
     }
     storageAdapter?.onChange(state);
-    listeners.forEach((listener) => listener(state));
+    notify();
   };
 
   storageAdapter?.onLoad();
@@ -93,5 +126,6 @@ export const createStore = <TState, TActions = undefined>(
     set,
     reset,
     initialState,
+    isHydrated,
   };
 };

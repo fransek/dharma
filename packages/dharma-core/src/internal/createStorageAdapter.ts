@@ -1,5 +1,5 @@
 import { StorageUnavailableError } from "../lib/StorageUnavailableError";
-import { PersistOptions, SetState, StorageAPI } from "../types/types";
+import { PersistOptions, StateModifier, StorageAPI } from "../types/types";
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | null)?.then === "function";
@@ -16,7 +16,8 @@ const getDefaultStorage = (): StorageAPI | undefined => {
 export const createStorageAdapter = <TState>(
   options: PersistOptions<TState> | false | undefined,
   get: () => TState,
-  set: SetState<TState>,
+  /** Invoked after every read, also when it failed or found nothing new. */
+  onRead: (stateModifier: StateModifier<TState>) => void,
 ) => {
   if (!options) {
     return null;
@@ -44,7 +45,7 @@ export const createStorageAdapter = <TState>(
 
   const syncWithSnapshot = async () => {
     // Either the loaded state or an updater that derives it from the current state
-    let nextState: TState | ((state: TState) => TState);
+    let nextState: TState | ((state: TState) => TState) = (state) => state;
 
     try {
       const prevState = get();
@@ -52,24 +53,23 @@ export const createStorageAdapter = <TState>(
 
       if (isThenable(currentSnapshot)) {
         currentSnapshot = await currentSnapshot;
-
-        // The state changed while reading, so the snapshot is outdated
-        if (!Object.is(get(), prevState)) {
-          return;
-        }
       }
 
-      if (!currentSnapshot || currentSnapshot === serializer.stringify(get())) {
-        return;
-      }
+      // If the state changed while reading, the snapshot is outdated
+      const isOutdated = !Object.is(get(), prevState);
 
-      nextState = serializer.parse(currentSnapshot);
+      if (
+        currentSnapshot &&
+        !isOutdated &&
+        currentSnapshot !== serializer.stringify(prevState)
+      ) {
+        nextState = serializer.parse(currentSnapshot);
+      }
     } catch (error) {
       onStorageError?.(error);
-      return;
     }
 
-    set(nextState);
+    onRead(nextState);
   };
 
   const onLoad = () => {

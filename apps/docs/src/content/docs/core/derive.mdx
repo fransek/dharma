@@ -34,6 +34,8 @@ A new store containing the derived state.
 - `subscribe` - Subscribes to changes in the derived state. Returns an unsubscribe function.
 - `mount` - Start listening to changes in the original store. Called automatically on the first subscription.
 - `unmount` - Stop listening to changes in the original store. Called automatically when there are no more subscribers.
+- `initialState` - The state derived from the initial state of the original store.
+- `isHydrated` - Returns whether the persisted state of the original store has been read from storage.
 
 ## Usage
 

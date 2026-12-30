@@ -53,4 +53,6 @@ Other unstable reference types will cause infinite loops.
 
 ### Server-side rendering
 
-When rendering on the server, persisted stores should set `syncWithStorageOn` to `"attach"` to avoid hydration mismatches. See [Persisting state with SSR](/core/createstore#persisting-state-with-ssr).
+On the server and during hydration, `useStore` returns the store's `initialState`, so the first client render matches the server's markup even if the store has changed by then. The current state is applied right after. Data that the server should render therefore has to be in `initialState`, e.g. by creating the store with it through [`createStoreContext`](/react/createstorecontext), and not added with `set`.
+
+When rendering on the server, persisted stores should set `syncWithStorageOn` to `"attach"` to avoid hydration mismatches. See [Persisting state with SSR](/core/createstore#persisting-state-with-ssr). To tell whether the persisted state has been read, use [`useStoreHydrated`](/react/usestorehydrated).

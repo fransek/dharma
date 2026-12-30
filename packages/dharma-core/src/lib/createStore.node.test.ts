@@ -105,6 +105,22 @@ describe("createStore (node)", () => {
     expect(onStorageError).toHaveBeenCalledExactlyOnceWith(error);
   });
 
+  it("should not be hydrated on the server when syncing on attach", () => {
+    const store = createStore({
+      initialState,
+      persist: { key, syncWithStorageOn: "attach" },
+    });
+    expect(store.isHydrated()).toBe(false);
+  });
+
+  it("should be hydrated if reading fails", () => {
+    const store = createStore({
+      initialState,
+      persist: { key, storage: new FaultyStorage() },
+    });
+    expect(store.isHydrated()).toBe(true);
+  });
+
   it("should report a missing storage provider outside the browser", () => {
     const onStorageError = vi.fn();
     createStore({ initialState, persist: { key, onStorageError } });

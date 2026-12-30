@@ -25,6 +25,7 @@ export const derive = <TState, TActions, TDerived>(
   let prevState: TState | undefined;
   let prevDeps: unknown[] | undefined;
   let unsubscribe: (() => void) | undefined;
+  let initialState: { value: TDerived } | undefined;
   const listeners = new Set<Listener<TDerived>>();
 
   const get = () => {
@@ -83,5 +84,11 @@ export const derive = <TState, TActions, TDerived>(
     subscribe,
     mount,
     unmount,
+    // Derived when requested, since it is only needed for server rendering
+    get initialState() {
+      initialState ??= { value: deriveFn(store.initialState) };
+      return initialState.value;
+    },
+    isHydrated: store.isHydrated,
   };
 };

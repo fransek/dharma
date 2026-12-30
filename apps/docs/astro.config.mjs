@@ -43,6 +43,7 @@ export default defineConfig({
           items: [
             "react/quick-start",
             "react/usestore",
+            "react/usestorehydrated",
             "react/createstorecontext",
             "react/usestorecontext",
             {

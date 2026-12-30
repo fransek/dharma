@@ -160,6 +160,29 @@ describe("derive", () => {
     expect(calculate).toHaveBeenCalledTimes(2);
   });
 
+  it("should derive the initial state once and only when requested", () => {
+    const source = createStore({ initialState: { count: 1 } });
+    const deriveFn = vi.fn((state: { count: number }) => [state.count * 2]);
+    const derived = derive(source, deriveFn);
+    source.set({ count: 5 });
+    expect(deriveFn).not.toHaveBeenCalled();
+    expect(derived.initialState).toEqual([2]);
+    expect(derived.initialState).toBe(derived.initialState);
+    expect(deriveFn).toHaveBeenCalledTimes(1);
+    expect(derived.get()).toEqual([10]);
+  });
+
+  it("should tell whether the original store is hydrated", () => {
+    const source = createStore({
+      initialState: { count: 1 },
+      persist: { key: "derive-hydrated", syncWithStorageOn: "attach" },
+    });
+    const derived = derive(source, (state) => state.count);
+    expect(derived.isHydrated()).toBe(false);
+    derived.subscribe(vi.fn())();
+    expect(derived.isHydrated()).toBe(true);
+  });
+
   it("should not recompute when the original state is unchanged", () => {
     const derived = derive(store, (state) => calculate(state.count));
     derived.get();

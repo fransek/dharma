@@ -23,6 +23,7 @@ The created store with state management methods.
 - `set` - Sets the state of the store. If the new state is the current state itself (e.g. `set((state) => state)`), subscribers and `onChange` are not notified.
 - `reset` - Resets the state of the store to its initial value.
 - `initialState` - The initial state of the store.
+- `isHydrated` - Returns whether the persisted state has been read from storage. Also `true` if the read failed or no storage is available, and for stores that aren't persisted. Subscribers are notified when it changes.
 - `actions` - Actions that can modify the state of the store (if provided).
 - `subscribe` - Subscribes to changes in the state of the store. Returns an unsubscribe function.
 
@@ -204,8 +205,9 @@ const store = createStore({
 
 <Aside>
   Since the persisted state is applied after the first render, components
-  briefly show the initial state. If that causes a visible flash, consider
-  rendering a placeholder until the component has mounted.
+  briefly show the initial state. If that causes a visible flash, use
+  [`useStoreHydrated`](/react/usestorehydrated) to render a placeholder until
+  the persisted state has been read.
 </Aside>
 
 ### Custom storage and serializer

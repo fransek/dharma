@@ -15,6 +15,11 @@ export type Store<TState, TActions> = {
   reset: () => TState;
   /** The initial state of the store. */
   initialState: TState;
+  /**
+   * Returns whether the persisted state has been read from storage. Also true if the read failed,
+   * and for stores that aren't persisted. Subscribers are notified when it changes.
+   */
+  isHydrated: () => boolean;
 };
 
 export type DerivedStore<TState> = {
@@ -26,6 +31,10 @@ export type DerivedStore<TState> = {
   mount: () => () => void;
   /** Stop listening to changes in the original store. Called automatically when there are no more subscribers. */
   unmount: () => void;
+  /** The state derived from the initial state of the original store. */
+  readonly initialState: TState;
+  /** Returns whether the persisted state of the original store has been read from storage. */
+  isHydrated: () => boolean;
 };
 
 export type Effect = {

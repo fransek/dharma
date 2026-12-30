@@ -1,0 +1,51 @@
+---
+title: useStoreHydrated
+description: useStoreHydrated API reference.
+---
+
+A hook that tells whether the persisted state of a store has been read from storage. Use it to tell "nothing is stored" from "storage hasn't been read yet".
+
+```tsx
+const hydrated = useStoreHydrated(store);
+```
+
+## Parameters
+
+- `store` - The store created with [`createStore`](/core/createstore) or a derived store from [`derive`](/core/derive).
+
+## Returns
+
+`false` on the server, during hydration and until the first read from storage has finished, then `true`. It also turns `true` if the read failed or no storage is available, so a component that waits for it is never stuck. For a store that isn't persisted, it is `true` once the component has hydrated.
+
+## Usage
+
+```tsx
+import { createStore } from "dharma-core";
+import { useStore, useStoreHydrated } from "dharma-react";
+
+const todoStore = createStore({
+  initialState: { todos: [] as string[] },
+  persist: {
+    key: "todos",
+    syncWithStorageOn: "attach",
+  },
+});
+
+function Todos() {
+  const { todos } = useStore(todoStore);
+  const hydrated = useStoreHydrated(todoStore);
+
+  if (!hydrated) return <p>Loading...</p>;
+  if (todos.length === 0) return <p>Nothing to do</p>;
+
+  return (
+    <ul>
+      {todos.map((todo) => (
+        <li key={todo}>{todo}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+Outside React, call `store.isHydrated()`.
