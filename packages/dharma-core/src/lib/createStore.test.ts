@@ -610,6 +610,96 @@ describe("createStore", () => {
       await vi.waitFor(() => expect(store.get()).toEqual({ count: 3 }));
     });
 
+    describe("isHydrated", () => {
+      const deferredStorage = () => {
+        const read = Promise.withResolvers<string | null>();
+        const storage: StorageAPI = {
+          getItem: () => read.promise,
+          setItem: () => {},
+        };
+        return { read, storage };
+      };
+
+      it("should be true from the start without persistence", () => {
+        expect(createStore({ initialState }).isHydrated()).toBe(true);
+      });
+
+      it("should be true from the start when syncing on load", () => {
+        const store = createStore({ initialState, persist: { key } });
+        expect(store.isHydrated()).toBe(true);
+      });
+
+      it("should be true once attached when syncing on attach", () => {
+        const onAttach = vi.fn();
+        const store = createStore({
+          initialState,
+          persist: { key, syncWithStorageOn: "attach" },
+          onAttach: () => onAttach(store.isHydrated()),
+        });
+        expect(store.isHydrated()).toBe(false);
+        store.subscribe(vi.fn());
+        expect(onAttach).toHaveBeenCalledExactlyOnceWith(true);
+        store.reset();
+        expect(store.isHydrated()).toBe(true);
+      });
+
+      it("should be true once attached if localStorage is inaccessible", () => {
+        vi.stubGlobal("localStorage", undefined);
+        const store = createStore({
+          initialState,
+          persist: { key, syncWithStorageOn: "attach" },
+        });
+        vi.unstubAllGlobals();
+        expect(store.isHydrated()).toBe(false);
+        store.subscribe(vi.fn());
+        expect(store.isHydrated()).toBe(true);
+      });
+
+      it("should change together with the state from async storage", async () => {
+        const { read, storage } = deferredStorage();
+        const store = createStore({ initialState, persist: { key, storage } });
+        const seen: [number, boolean][] = [];
+        store.subscribe(({ count }) => seen.push([count, store.isHydrated()]));
+        read.resolve(JSON.stringify({ count: 1 }));
+        await vi.waitFor(() => expect(store.isHydrated()).toBe(true));
+        expect(seen).toEqual([
+          [0, false],
+          [1, true],
+        ]);
+      });
+
+      it.each([
+        ["is empty", (read: PromiseWithResolvers<null>) => read.resolve(null)],
+        ["fails", (read: PromiseWithResolvers<null>) => read.reject("error")],
+      ])("should notify when async storage %s", async (_, settle) => {
+        const read = Promise.withResolvers<null>();
+        const onChange = vi.fn();
+        const store = createStore({
+          initialState,
+          persist: {
+            key,
+            storage: { getItem: () => read.promise, setItem: () => {} },
+          },
+          onChange,
+        });
+        const listener = vi.fn();
+        store.subscribe(listener);
+        settle(read);
+        await vi.waitFor(() => expect(store.isHydrated()).toBe(true));
+        expect(listener).toHaveBeenCalledTimes(2);
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      it("should keep a state set while reading and still turn true", async () => {
+        const { read, storage } = deferredStorage();
+        const store = createStore({ initialState, persist: { key, storage } });
+        store.set({ count: 2 });
+        read.resolve(JSON.stringify({ count: 1 }));
+        await vi.waitFor(() => expect(store.isHydrated()).toBe(true));
+        expect(store.get()).toEqual({ count: 2 });
+      });
+    });
+
     it("should use async storage", async () => {
       const listener = vi.fn();
       vi.spyOn(AsyncStorage, "setItem");

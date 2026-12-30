@@ -329,12 +329,18 @@ importers:
       '@types/react':
         specifier: ^19.2.7
         version: 19.2.7
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.3(@types/react@19.2.7)
       dharma-core:
         specifier: workspace:*
         version: link:../dharma-core
       react:
         specifier: ^19.2.1
         version: 19.2.1
+      react-dom:
+        specifier: ^19.2.1
+        version: 19.2.1(react@19.2.1)
 
   packages/dharma-serializer:
     dependencies:
